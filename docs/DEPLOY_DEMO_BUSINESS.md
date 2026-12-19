@@ -2,17 +2,73 @@
 
 ## Deployment
 
-**Local / Docker**: see README. **Production-style container**: build the image (`Dockerfile`), provide PostgreSQL, run `npx drizzle-kit push --force` once, set:
+**Local / Docker**: see README. Keep a local-mode stack on your own machine unless you follow
+"Public demo deployment" below.
+
+### Production container
+
+Build the image (`Dockerfile`), provide PostgreSQL and run the migrations once per release:
 
 ```
-ANNSETU_ENV=production  DATABASE_URL=…  TOKEN_SECRET=<>=32 chars>  INTERNAL_CRON_SECRET=<>=16 chars>  DEMO_ENABLED=false
+npm run db:migrate        # or: docker run --rm <image> node scripts/migrate.mjs
 ```
-Check `GET /api/health` (returns 503 and `configProblems` if misconfigured). Create the first admin with `npm run create-admin`.
 
-**AWS**: the SAM template and Lambda design are parked on the `parked/aws` branch and are not maintained on main.
+The server refuses to start in production unless all of these are set (see `validateConfig()` in
+`src/server/config.js`):
 
-## AWS cost considerations (estimates, not quotes)
+| Variable | Value |
+| --- | --- |
+| `ANNSETU_ENV` | `production` |
+| `DATABASE_URL` | Your PostgreSQL connection string |
+| `APP_URL` | Your public HTTPS origin, e.g. `https://annsetu.example.org` (no path) |
+| `TOKEN_SECRET` | Random, at least 32 characters |
+| `INTERNAL_CRON_SECRET` | Random, at least 16 characters |
+| `SMTP_HOST`, `MAIL_FROM` | Mail server for password resets and statements (`SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` as needed) |
+| `DEMO_ENABLED` | `false` |
+| `S3_*` | Only with `STORAGE_DRIVER=s3`: bucket, access key and secret |
+| `RAZORPAY_*` | Only with `BILLING_ENABLED=true` |
 
+Also set:
+
+- `TRUSTED_PROXY_COUNT=1` behind Render, Vercel, a load balancer or any single reverse proxy that
+  appends the client address. With 0, client addresses are unknown and anonymous rate limits fall
+  back to site-wide ceilings; the server prints a warning at startup.
+- `SAFETY_REVIEWER`, `SAFETY_APPROVAL_REF`, `SAFETY_POLICY_SHA256` and `SAFETY_VALID_UNTIL`: live
+  dispatch stays paused until the current food policy has a documented approval. Saving new
+  matching weights in **Admin → System** changes the policy hash, so renew the approval after.
+
+Health endpoints:
+
+- `GET /api/health/live`: the server answers and reaches the database. Use it for the container or
+  host health check (the Dockerfile `HEALTHCHECK` does).
+- `GET /api/health`: business readiness for an uptime monitor. It returns 503 while live dispatch is
+  paused for approval, an alert is stuck past its due time, storage fails or the configuration is
+  invalid.
+
+Run the scheduled jobs with `POST /api/internal/jobs` and the `X-Cron-Secret` header (Compose runs
+three loops for you). Create the first admin with `npm run create-admin`.
+
+### Public demo deployment
+
+The demo needs `ANNSETU_ENV=local`, because production mode refuses `DEMO_ENABLED=true`. When
+`APP_URL` is a public address, local mode still requires real secrets and the server will not
+start without them:
+
+- `TOKEN_SECRET` (at least 32 characters) and `INTERNAL_CRON_SECRET` (at least 16).
+- `DEV_RESET_LINKS` unset or `false`. Reset links are only ever shown on screen with
+  `DEV_RESET_LINKS=true` and a request to `localhost`; on a public address they go by email, so set
+  `SMTP_HOST` and `MAIL_FROM` if you want password resets to work.
+- `TRUSTED_PROXY_COUNT=1` behind a hosting proxy, as above.
+
+The demo is one shared fictional world: every visitor sees the same records, and **Reset demo**
+resets it for everyone.
+
+**AWS**: the SAM template and Lambda design are parked on the `parked/aws` branch and are not
+maintained on main.
+
+## AWS cost considerations (parked design, estimates, not quotes)
+
+These notes belong to the parked AWS design on `parked/aws`, not to the container deployment on main.
 Idle prototype: mostly pennies (Lambda per-minute schedule ≈ 43k invocations/month, inside the free tier; DynamoDB on-demand and SNS/S3 at negligible volume). The dominant costs would be the container runtime and a managed PostgreSQL (or RDS) instance, and API Gateway requests at scale. Bedrock is optional and billed per token. Re-check current AWS pricing before budgeting.
 
 ## Three-minute demo script — “The 10 PM Wedding Rescue”
@@ -32,4 +88,4 @@ Idle prototype: mostly pennies (Lambda per-minute schedule ≈ 43k invocations/m
 - **Customers**: free for NGOs/shelters/volunteers; paid reporting and workflow for hospitality businesses and caterers.
 - **Hypothesised tiers** (unvalidated): Community free · Starter ₹499/mo · Professional ₹1,499/mo · Hospitality ₹4,999/mo · Enterprise custom. No payment collection is implemented.
 - **Moat candidates**: explainable matching with recorded decisions, verified-impact data suited to CSR reporting, operational trust (traceability, handover verification).
-- **Next steps**: food-safety adviser validation, pilot with 2–3 kitchens and 3–5 NGOs in Greater Noida, Cognito + managed DB migration, real routing API, SMS/WhatsApp notifications.
+- **Next steps**: food-safety adviser validation, pilot with 2–3 kitchens and 3–5 NGOs in Greater Noida, a managed database, a real routing API, SMS alerts (WhatsApp and email alerts are already implemented).

@@ -26,6 +26,12 @@ npm start
 
 Open [AnnSetu](http://localhost:3000). Use `npm run dev` for development. The seed command resets fictional demo records and sessions. Never run the test suite against a real deployment.
 
+Password reset links go by email. To see them on screen while developing on your own machine, set `DEV_RESET_LINKS=true`; this works only for requests to `localhost` and never in production.
+
+## Before you put it online
+
+Local mode is meant for your own machine. To host the demo publicly, follow [Public demo deployment](docs/DEPLOY_DEMO_BUSINESS.md#public-demo-deployment): set `APP_URL` to the public address, real `TOKEN_SECRET` and `INTERNAL_CRON_SECRET` values (the server will not start without them on a public address) and `TRUSTED_PROXY_COUNT=1` behind a hosting proxy. The demo is one shared fictional world: everyone sees the same records, and **Reset demo** resets it for everyone. For a real service, use [the production setup](docs/DEPLOY_DEMO_BUSINESS.md#production-container).
+
 ## Try the merged experience
 
 1. On the home page, try the lifecycle, allocation simulator and role tabs. The simulator uses the same matching and screening functions as the backend.

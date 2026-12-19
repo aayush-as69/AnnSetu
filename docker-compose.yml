@@ -21,6 +21,8 @@ services:
       DEMO_ENABLED: "true"
       TOKEN_SECRET: ${TOKEN_SECRET:-local-compose-token-secret-change-me}
       INTERNAL_CRON_SECRET: ${INTERNAL_CRON_SECRET:-local-compose-cron-secret}
+    # Uploaded photos and documents (STORAGE_DRIVER=local) survive container rebuilds.
+    volumes: [uploads:/app/.data]
     depends_on: { migrate: { condition: service_completed_successfully } }
   urgent:
     image: busybox:1.36
@@ -57,3 +59,4 @@ services:
     depends_on: [app]
 volumes:
   pgdata: {}
+  uploads: {}
