@@ -406,6 +406,10 @@ async function withWindowRoom(exec, mode, ranked, excluded) {
 
 // Reserves inventory only. Volunteers are assigned after the recipient accepts (recipientDecision),
 // so nobody is dispatched to food a recipient may still decline. `opts` is kept for callers.
+// Date plus ten hex characters of the allocation id; a unique index backs this up.
+export const receiptNumber = (allocationId, at) =>
+  `AS-${at.toISOString().slice(0, 10).replace(/-/g, "")}-${allocationId.replace(/-/g, "").slice(0, 10).toUpperCase()}`;
+
 export async function runMatching(ctx, donationId, opts = {}) {
   const policy = await getPolicy(ctx.mode);
   requireApproval(ctx.mode, policy);
@@ -1045,7 +1049,7 @@ export async function confirmDelivery(ctx, allocationId, input) {
     if (a.state !== "HANDOVER_PENDING") throw conflict("Allocation changed during verification", "INVALID_STATE");
     await consumeToken(tx, token.id);
     const stamp = now();
-    const receiptNo = `AS-${stamp.toISOString().slice(0, 10).replace(/-/g, "")}-${a.id.slice(0, 6).toUpperCase()}`;
+    const receiptNo = receiptNumber(a.id, stamp);
     const failed = accepted === 0;
     await tx
       .update(s.allocations)

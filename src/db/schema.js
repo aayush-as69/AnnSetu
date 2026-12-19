@@ -256,6 +256,9 @@ export const allocations = pgTable(
     index("alloc_donation_idx").on(t.donationId),
     index("alloc_volunteer_idx").on(t.volunteerId),
     index("alloc_recipient_idx").on(t.recipientOrgId),
+    uniqueIndex("alloc_receipt_no_idx")
+      .on(t.mode, t.receiptNo)
+      .where(sql`${t.receiptNo} is not null`),
     check("alloc_meals_pos", sql`${t.meals} > 0`),
   ],
 );

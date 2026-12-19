@@ -57,6 +57,13 @@
       "when": 1797702827333,
       "tag": "0007_review_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797704299183,
+      "tag": "0008_receipt_unique",
+      "breakpoints": true
     }
   ]
 }
