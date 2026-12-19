@@ -18,7 +18,9 @@ try {
     } catch {}
   }
   if (!ready) throw Error("Server or database unavailable");
-  const tests = spawn(process.execPath, ["node_modules/vitest/vitest.mjs", "run"], {
+  // COVERAGE=1 adds a coverage summary (CI sets it).
+  const args = ["node_modules/vitest/vitest.mjs", "run", ...(process.env.COVERAGE === "1" ? ["--coverage"] : [])];
+  const tests = spawn(process.execPath, args, {
     env: { ...process.env, TEST_BASE_URL: base },
     stdio: "inherit",
   });

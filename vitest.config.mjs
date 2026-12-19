@@ -9,5 +9,11 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 60000,
     fileParallelism: false,
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{js,jsx}"],
+      reporter: ["text-summary", "json-summary"],
+      reportsDirectory: "coverage",
+    },
   },
 });

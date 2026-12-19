@@ -23,7 +23,7 @@ verify:
     - npm run format:check
     - npm run db:migrate
     - npm run build
-    - npm run test:full
+    - COVERAGE=1 npm run test:full
     - npx playwright install --with-deps chromium
     - npm run test:ui
   rules:

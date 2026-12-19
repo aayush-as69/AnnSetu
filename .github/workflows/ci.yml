@@ -44,8 +44,10 @@ jobs:
       - name: Apply migrations
         run: npm run db:migrate
       - run: npm run build
-      - name: Full test suite (starts the built app on :3100)
+      - name: Full test suite with coverage (starts the built app on :3100)
         run: npm run test:full
+        env:
+          COVERAGE: "1"
       - name: Install Chromium for the browser check
         run: npx playwright install --with-deps chromium
       - name: Browser check (overflow, axe, jargon) on :3200

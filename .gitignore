@@ -9,3 +9,4 @@ node_modules/
 next-env.d.ts
 loadtest/users.json
 loadtest/links.json
+coverage/
