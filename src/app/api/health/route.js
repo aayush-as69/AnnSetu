@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { pool } from "@/db";
 import { validateConfig } from "@/server/config";
 import { storageHealth } from "@/server/storage";
+import { getPolicy } from "@/server/core";
+import { requireApproval } from "@/server/release";
 
 export const dynamic = "force-dynamic";
 
@@ -39,8 +41,19 @@ export async function GET() {
       checks.outbox = { ok: false };
     }
   } else checks.outbox = { ok: false };
+  // Live dispatch refuses to reserve food without a current safety approval for the exact policy.
+  // That pause is an outage for donors and NGOs, so the monitor must see it.
+  checks.dispatch = { ok: false };
+  if (checks.database.ok) {
+    try {
+      requireApproval("live", await getPolicy("live"));
+      checks.dispatch = { ok: true };
+    } catch (err) {
+      checks.dispatch = { ok: false, code: err?.code || "UNKNOWN" };
+    }
+  }
   const problems = validateConfig();
-  const ok = checks.database.ok && checks.storage.ok && checks.outbox.ok && problems.length === 0;
+  const ok = checks.database.ok && checks.storage.ok && checks.outbox.ok && checks.dispatch.ok && problems.length === 0;
   return NextResponse.json(
     {
       status: ok ? "ok" : "degraded",
