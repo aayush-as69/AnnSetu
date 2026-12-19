@@ -91,3 +91,11 @@ export async function subscribe(session, send) {
 }
 
 export const subscriberCount = () => state.subscribers.size;
+
+// Shutdown: drop every stream and the LISTEN connection.
+export async function closeRealtime() {
+  state.subscribers.clear();
+  const c = state.client;
+  state.client = null;
+  if (c) await c.end().catch(() => {});
+}
