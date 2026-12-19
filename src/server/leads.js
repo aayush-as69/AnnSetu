@@ -1,6 +1,6 @@
 // Quick reports without an account, and the admin queue that turns them into real donations.
 import crypto from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import * as s from "@/db/schema";
@@ -68,18 +68,50 @@ export async function createLead({ mode, ip, input }) {
   return { ok: true, id: row.id };
 }
 
-export async function listLeads(session, { status = "new" } = {}) {
+// The queue is read a page at a time, newest first. `before` is the cursor returned with the
+// previous page (created time and id of its last row), so every report stays reachable however
+// long the queue gets, and rows that share a timestamp are neither skipped nor repeated.
+export const LEADS_PAGE = 100;
+const encodeCursor = (row) => Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString("base64url");
+function decodeCursor(cursor) {
+  if (!cursor) return null;
+  const [at, id] = Buffer.from(String(cursor), "base64url").toString().split("|");
+  const date = new Date(at);
+  if (Number.isNaN(+date) || !/^[0-9a-f-]{36}$/i.test(id || "")) throw new AppError("BAD_CURSOR", "Invalid page", 400);
+  return { date, id };
+}
+
+export async function leadsPage(session, { status = "new", before = null, limit = LEADS_PAGE } = {}) {
+  const size = Math.min(Math.max(1, Number(limit) || LEADS_PAGE), 200);
+  const c = decodeCursor(before);
   const rows = await db
     .select()
     .from(s.leads)
-    .where(and(eq(s.leads.mode, session.mode), eq(s.leads.status, status)))
-    .orderBy(desc(s.leads.createdAt))
-    .limit(200);
-  return rows.map(({ inviteHash, ...row }) => ({
-    ...row,
-    invited: !!inviteHash,
-    mine: !!row.operatorId && row.operatorId === session.userId,
-  }));
+    .where(
+      and(
+        eq(s.leads.mode, session.mode),
+        eq(s.leads.status, status),
+        c
+          ? sql`(${s.leads.createdAt}, ${s.leads.id}) < (${c.date.toISOString()}::timestamptz, ${c.id}::uuid)`
+          : undefined,
+      ),
+    )
+    .orderBy(desc(s.leads.createdAt), desc(s.leads.id))
+    .limit(size + 1);
+  const more = rows.length > size;
+  const page = more ? rows.slice(0, size) : rows;
+  return {
+    items: page.map(({ inviteHash, ...row }) => ({
+      ...row,
+      invited: !!inviteHash,
+      mine: !!row.operatorId && row.operatorId === session.userId,
+    })),
+    next: more ? encodeCursor(page.at(-1)) : null,
+  };
+}
+
+export async function listLeads(session, opts = {}) {
+  return (await leadsPage(session, opts)).items;
 }
 
 async function openLead(tx, mode, id) {

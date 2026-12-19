@@ -1,6 +1,7 @@
 "use client";
 import { Cover, ImpactBoard } from "../Overview";
 import { useState } from "react";
+import { useQueries } from "@tanstack/react-query";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { api, useAction, useQ, fmtDateTime } from "@/lib/api";
@@ -681,9 +682,19 @@ export function AdminSystem() {
 export function AdminLeads() {
   const [invite, setInvite] = useState(null);
   const [status, setStatus] = useState("new");
-  const { data } = useQ(`/admin/leads?status=${status}`, { refetch: 60000 });
+  // The queue arrives in pages of 100, newest first; "Show older reports" adds the next page.
+  const [paging, setPaging] = useState({ status: "new", cursors: [null] });
+  const cursors = paging.status === status ? paging.cursors : [null];
+  const pages = useQueries({
+    queries: cursors.map((c) => {
+      const path = `/admin/leads?status=${status}${c ? `&before=${encodeURIComponent(c)}` : ""}`;
+      return { queryKey: [path], queryFn: () => api(path), refetchInterval: 60000 };
+    }),
+  });
   const { run, busy } = useAction();
-  const rows = data?.items;
+  const loaded = pages.every((p) => p.data);
+  const rows = loaded ? [...new Map(pages.flatMap((p) => p.data.items).map((l) => [l.id, l])).values()] : undefined;
+  const next = loaded ? pages.at(-1).data.next : null;
   return (
     <>
       <PageHeader
@@ -823,6 +834,11 @@ export function AdminLeads() {
               )}
             </Card>
           ))}
+          {next && (
+            <Btn variant="ghost" onClick={() => setPaging({ status, cursors: [...cursors, next] })}>
+              Show older reports
+            </Btn>
+          )}
         </div>
       )}
     </>

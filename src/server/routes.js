@@ -799,11 +799,12 @@ export const ROUTES = [
     p: "/admin/leads",
     roles: ["admin"],
     h: async ({ session, query }) =>
-      ok({
-        items: await leads.listLeads(session, {
+      ok(
+        await leads.leadsPage(session, {
           status: ["new", "converted", "dismissed"].includes(query.status) ? query.status : "new",
+          before: query.before || null,
         }),
-      }),
+      ),
   },
   {
     m: "POST",
