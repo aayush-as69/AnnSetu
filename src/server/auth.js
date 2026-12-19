@@ -4,6 +4,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { AppError, conflict } from "./errors";
+import { normalizePhone } from "./messaging";
 
 const scrypt = promisify(crypto.scrypt);
 const sha256 = (v) => crypto.createHash("sha256").update(v).digest("hex");
@@ -58,6 +59,13 @@ export async function registerAccount(input, mode = "live") {
           .for("update");
         if (!lead?.convertedOrgId || input.role !== "donor")
           throw conflict("Request a new donor invitation from the operator", "INVITE_INVALID");
+        // The mobile entered at registration is the donor's current number and wins over the one
+        // on the quick report; with the field left blank, the number the operator called stays.
+        let phone;
+        if (input.phone?.trim()) {
+          phone = normalizePhone(input.phone);
+          if (!phone) throw new AppError("PHONE_INVALID", "Enter a mobile number we can call", 400);
+        }
         const [claimed] = await tx
           .update(s.organizations)
           .set({
@@ -67,6 +75,7 @@ export async function registerAccount(input, mode = "live") {
             name: input.orgName,
             subtype: input.orgSubtype || "individual",
             fssaiLicense: input.fssaiLicense || null,
+            ...(phone ? { phone } : {}),
           })
           .where(
             and(
