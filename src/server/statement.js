@@ -166,33 +166,70 @@ export async function sendMonthlyStatements(
       );
       continue;
     }
-    const itemKey = "statement:" + month + ":" + o.id;
-    const lease =
-      await db.execute(sql`insert into settings(mode,key,value,updated_at) values(${mode},${itemKey},'{"state":"sending"}'::jsonb,now())
- on conflict(mode,key) do update set value=excluded.value,updated_at=now() where settings.value->>'state' in ('failed','pending') or (${!!resendOrg} and settings.value->>'state'='sent') or (settings.value->>'state'='sending' and settings.updated_at < now()-interval '30 minutes') returning 1`);
-    if (!lease.rows.length) continue;
+    const r = await sendOne(mode, { orgId: o.id, email: o.email, month, now, send, resend: !!resendOrg });
+    if (!r.claimed) continue;
     claimed++;
-    const finish = (state) =>
-      db
-        .update(s.settings)
-        .set({ value: { state, month, at: now.toISOString() }, updatedAt: new Date() })
-        .where(and(eq(s.settings.mode, mode), eq(s.settings.key, itemKey)));
-
-    try {
-      const data = await statementData(mode, o.id, month);
-      await send({
-        to: o.email,
-        subject: `Your AnnSetu statement for ${data.monthLabel}`,
-        text: `Hello,\n\nAttached is ${data.org.name}'s AnnSetu statement for ${data.monthLabel}: ${data.totalMeals} meals in ${data.deliveries} confirmed handovers.\n\nYou can download it again from the Impact page in AnnSetu.\n\nAnnSetu`,
-        attachments: [{ filename: `annsetu-statement-${month}.pdf`, content: await statementPdf(data) }],
-      });
-      await finish("sent");
-      emailed++;
-    } catch (err) {
-      await finish("failed");
-      logger.warn("statement.email_failed", { orgId: o.id, month, err });
-    }
+    if (r.sent) emailed++;
   }
-  if (orgs.length && !claimed && orgs.every((o) => o.email) && send) return { skipped: "already sent", month };
-  return { month, organisations: orgs.length, emailed };
+  // Earlier months: a statement that failed (or never got an address) is retried on later runs,
+  // so a mail outage over the 1st does not lose the month once the calendar rolls over.
+  const retried = resendOrg || !send ? 0 : await retryEarlier(mode, { month, now, send });
+  if (orgs.length && !claimed && !retried && orgs.every((o) => o.email) && send)
+    return { skipped: "already sent", month };
+  return { month, organisations: orgs.length, emailed, retried };
+}
+
+// Claims the month's item for one donor (so two runners never send the same statement), sends
+// it and records the outcome.
+async function sendOne(mode, { orgId, email, month, now, send, resend = false }) {
+  const itemKey = "statement:" + month + ":" + orgId;
+  const lease =
+    await db.execute(sql`insert into settings(mode,key,value,updated_at) values(${mode},${itemKey},'{"state":"sending"}'::jsonb,now())
+ on conflict(mode,key) do update set value=excluded.value,updated_at=now() where settings.value->>'state' in ('failed','pending') or (${resend} and settings.value->>'state'='sent') or (settings.value->>'state'='sending' and settings.updated_at < now()-interval '30 minutes') returning 1`);
+  if (!lease.rows.length) return { claimed: false };
+  const finish = (state) =>
+    db
+      .update(s.settings)
+      .set({ value: { state, month, at: now.toISOString() }, updatedAt: new Date() })
+      .where(and(eq(s.settings.mode, mode), eq(s.settings.key, itemKey)));
+  try {
+    const data = await statementData(mode, orgId, month);
+    await send({
+      to: email,
+      subject: `Your AnnSetu statement for ${data.monthLabel}`,
+      text: `Hello,\n\nAttached is ${data.org.name}'s AnnSetu statement for ${data.monthLabel}: ${data.totalMeals} meals in ${data.deliveries} confirmed handovers.\n\nYou can download it again from the Impact page in AnnSetu.\n\nAnnSetu`,
+      attachments: [{ filename: `annsetu-statement-${month}.pdf`, content: await statementPdf(data) }],
+    });
+    await finish("sent");
+    return { claimed: true, sent: true };
+  } catch (err) {
+    await finish("failed");
+    logger.warn("statement.email_failed", { orgId, month, err });
+    return { claimed: true, sent: false };
+  }
+}
+
+// How far back unsent statements are still worth emailing.
+const RETRY_MONTHS = 6;
+
+async function retryEarlier(mode, { month, now, send }) {
+  const [y, m] = month.split("-").map(Number);
+  const oldest = new Date(Date.UTC(y, m - 1 - RETRY_MONTHS, 1)).toISOString().slice(0, 7);
+  const { rows } = await db.execute(sql`
+    select st.key, split_part(st.key, ':', 2) as month, split_part(st.key, ':', 3) as org_id, coalesce(o.email, u.email) as email
+    from settings st
+    join organizations o on o.mode = st.mode and o.id::text = split_part(st.key, ':', 3)
+    left join users u on u.id = o.owner_user_id
+    where st.mode = ${mode} and st.key like 'statement:%'
+      and split_part(st.key, ':', 2) < ${month} and split_part(st.key, ':', 2) >= ${oldest}
+      and (st.value->>'state' in ('failed', 'pending')
+        or (st.value->>'state' = 'sending' and st.updated_at < now() - interval '30 minutes'))
+    order by 2, 3`);
+  let retried = 0;
+  for (const r of rows) {
+    if (!r.email) continue;
+    const out = await sendOne(mode, { orgId: r.org_id, email: r.email, month: r.month, now, send });
+    if (out.sent) retried++;
+  }
+  return retried;
 }
