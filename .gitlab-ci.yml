@@ -1,0 +1,31 @@
+# Same checks as .github/workflows/ci.yml, for GitLab.
+verify:
+  image: node:22-bookworm
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    POSTGRES_DB: app_db
+    # Throwaway credentials for the CI service container only.
+    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app_db
+    ANNSETU_ENV: local
+    DEMO_ENABLED: "true"
+    NEXT_TELEMETRY_DISABLED: "1"
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run lint
+    - npm run format:check
+    - npm run db:migrate
+    - npm run build
+    - npm run test:full
+    - npx playwright install --with-deps chromium
+    - npm run test:ui
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
