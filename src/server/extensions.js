@@ -1,10 +1,10 @@
 import { and, eq, desc } from "drizzle-orm";
 import { z } from "zod";
-import { statementData, statementPdf } from "./statement";
+import { previousMonth, statementData, statementPdf } from "./statement";
 import { db } from "@/db";
 import { branches as b, subscriptions as sub, monthlyReports as reports } from "@/db/schema";
 import { NCR_AREAS } from "@/lib/areas";
-import { notFound } from "./errors";
+import { badRequest, conflict, notFound } from "./errors";
 import { forecasts } from "./operations";
 import { billingReady, subscribe, reconcile, planAccess } from "./integrations";
 const owned = (mode, id) => and(eq(b.mode, mode), eq(b.orgId, id));
@@ -89,7 +89,7 @@ export const extraRoutes = [
         })
         .onConflictDoNothing()
         .returning();
-      if (!created) return Response.json({ error: { message: "Choose a unique kitchen name" } }, { status: 409 });
+      if (!created) throw conflict("Choose a unique kitchen name", "KITCHEN_NAME_TAKEN");
       return json(created);
     },
   },
@@ -154,6 +154,9 @@ export const extraRoutes = [
         .string()
         .regex(/^\d{4}-\d{2}$/)
         .parse(query.month);
+      // A statement is final only once its IST month has ended; a running month would look final
+      // while handovers are still being added.
+      if (month > previousMonth()) throw badRequest("Choose a month that has ended", "MONTH_OPEN");
       // Built from the completed handovers of that IST month, with the organisation's name.
       const pdf = await statementPdf(await statementData(s.mode, s.orgId, month));
       return new Response(pdf, {
