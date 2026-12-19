@@ -1,0 +1,11 @@
+.data/
+.next/
+node_modules/
+
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+next-env.d.ts
+loadtest/users.json
+loadtest/links.json
