@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { promisify } from "node:util";
 import { and, eq, gt, isNull } from "drizzle-orm";
+import { isDemoMode } from "@/lib/modes";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { AppError, conflict } from "./errors";
@@ -196,7 +197,7 @@ export async function lookupSession(token) {
     volunteerId,
     name: user.name,
     email: user.email,
-    isDemo: user.mode === "demo",
+    isDemo: isDemoMode(user.mode),
   };
 }
 

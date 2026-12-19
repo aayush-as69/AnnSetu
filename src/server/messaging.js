@@ -7,6 +7,7 @@ import { db } from "@/db";
 import * as s from "@/db/schema";
 import { logger } from "./log";
 import { decisionLink } from "./onetap";
+import { isDemoMode } from "@/lib/modes";
 
 export const MAX_ATTEMPTS = 5; // per channel, then fall back to the next channel
 const KINDS = new Set(["alert.proposal", "alert.assignment"]);
@@ -28,7 +29,7 @@ export function normalizePhone(raw) {
 
 // Queue inside the caller's transaction. Demo data has no real recipients, so it never queues.
 export async function queueAlert(tx, ctx, { kind, allocationId }) {
-  if (ctx.mode === "demo") return;
+  if (isDemoMode(ctx.mode)) return;
   await tx.insert(s.outbox).values({ mode: ctx.mode, kind: `alert.${kind}`, payload: { allocationId } });
 }
 

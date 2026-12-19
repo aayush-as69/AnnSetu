@@ -12,7 +12,7 @@
 - **Uploads**: type allow-list by magic bytes, 3 MB cap, random file names, stored outside `public/`, served via an authorised route with `private, no-store`.
 - **Location privacy**: non-admin viewers get coordinates rounded to ~1 km; precise addresses only for the assigned volunteer (active mission), the receiving NGO, and admins; volunteer positions are admin-only.
 - **Audit**: append-only `audit_logs` with correlation IDs; sensitive keys (`password`, `token`, `code`, `phone`, `address`, …) redacted.
-- **Demo isolation**: `mode` column on every table; demo users have no password hash; sessions are rejected if the user's mode differs from the session's mode; demo entry is disabled when `DEMO_ENABLED` is not `true` in production; there is no anonymous production fallback.
+- **Demo isolation**: `mode` column on every table; each demo visitor works in a private copy (`demo-<id>` mode) that no other visitor can see; demo users have no password hash; sessions are rejected if the user's mode differs from the session's mode; demo entry is disabled when `DEMO_ENABLED` is not `true` in production; there is no anonymous production fallback.
 - **Production config validation**: `validateConfig()` (surfaced at `/api/health` and `/admin/system`) fails health in production when secrets are missing/short or demo is enabled.
 - **Headers**: `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`.
 - **Storage**: a private bucket; files are reached only through 5-minute signed URLs after a permission check.

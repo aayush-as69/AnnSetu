@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, beforeEach, afterAll, afterEach, vi } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
@@ -884,7 +884,7 @@ describe("referential integrity", () => {
 
 describe("demo isolation", () => {
   it("resetting the demo never touches other modes; demo users cannot log in with a password; sessions cannot cross modes", async () => {
-    const { resetDemo, enterDemo } = await import("@/server/demo");
+    const { resetDemo, enterDemo, dropWorld } = await import("@/server/demo");
     const w = await mkWorld();
     const before = (await db.select().from(s.organizations).where(eq(s.organizations.mode, MODE))).length;
     await resetDemo();
@@ -900,17 +900,21 @@ describe("demo isolation", () => {
     });
     const e = await enterDemo("admin");
     const sess = await auth.lookupSession(e.token);
-    expect(sess).toMatchObject({ mode: "demo", isDemo: true, role: "admin" });
+    expect(sess).toMatchObject({ mode: e.mode, isDemo: true, role: "admin" });
+    expect(e.mode).toMatch(/^demo-[0-9a-f]{12}$/); // the visitor's own copy
     const live = await listAllocations({ ...sess }, {});
     expect(live.every((a) => a.donation.title !== "Test wedding dinner")).toBe(true);
     await db.update(s.sessions).set({ mode: "live" }).where(eq(s.sessions.userId, sess.userId));
     expect(await auth.lookupSession(e.token)).toBeNull(); // mode mismatch is rejected
     expect(w.donor.mode).toBe("test");
+    await dropWorld(e.mode);
   });
 });
 
 describe("shared demo reset", () => {
+  afterEach(() => vi.unstubAllEnvs());
   it("resets only the guided scenario: other visitors stay signed in and keep their records", async () => {
+    vi.stubEnv("DEMO_PER_VISITOR", "false"); // the single shared world is still supported
     const { resetDemo, resetDemoFull, enterDemo } = await import("@/server/demo");
     const { runScenarioAction, scenarioStatus } = await import("@/server/scenario");
     await resetDemoFull();

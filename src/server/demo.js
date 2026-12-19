@@ -1,7 +1,10 @@
 // Demo environment: fictional organisations and events, fully isolated from production data by
-// the `mode = 'demo'` column. Demo users have no password hash and can only be entered through
-// /api/demo/enter, which is disabled when DEMO_ENABLED is not true.
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+// the `mode` column. Each visitor who enters the demo gets a private copy of the seeded world
+// (mode "demo-<id>"), so one visitor's clicks never change what another sees; DEMO_PER_VISITOR=false
+// falls back to the single shared "demo" world. Demo users have no password hash and can only be
+// entered through /api/demo/enter, which is disabled when DEMO_ENABLED is not true.
+import crypto from "node:crypto";
+import { and, asc, eq, inArray, like, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { roadKm, travelMinutes } from "@/lib/engine/geo";
@@ -13,11 +16,11 @@ import { demoEnabled } from "./config";
 import { recomputeCapacity } from "./operations";
 import PDFDocument from "pdfkit";
 import { putEvidence } from "./adapters";
-import { objectExists } from "./storage";
+import { objectExists, deleteObject } from "./storage";
+import { WORLD_PREFIX, isDemoWorld } from "@/lib/modes";
 
 const SCENARIO_KEY = "wedding-10pm";
 
-const MODE = "demo";
 const mins = (n) => new Date(Date.now() + n * 60000);
 const days = (n) => new Date(Date.now() - n * 86400000);
 
@@ -33,10 +36,22 @@ export const DEMO_ORGS = {
   },
 };
 
-async function wipe() {
-  for (const t of [s.sessions]) await db.delete(t).where(eq(t.mode, MODE));
-  await db.delete(s.idempotencyKeys).where(like(s.idempotencyKeys.scope, "demo:%"));
+async function wipe(mode, exec = db) {
+  for (const t of [s.sessions]) await exec.delete(t).where(eq(t.mode, mode));
+  await exec.delete(s.idempotencyKeys).where(like(s.idempotencyKeys.scope, `${mode}:%`));
+  await exec
+    .delete(s.subscriptions)
+    .where(
+      inArray(
+        s.subscriptions.orgId,
+        exec.select({ id: s.organizations.id }).from(s.organizations).where(eq(s.organizations.mode, mode)),
+      ),
+    );
   for (const t of [
+    s.outbox,
+    s.ngoRecurringNeeds,
+    s.leads,
+    s.contactMessages,
     s.demandLog,
     s.branches,
     s.monthlyReports,
@@ -51,64 +66,150 @@ async function wipe() {
     s.organizations,
     s.users,
   ]) {
-    await db.delete(t).where(eq(t.mode, MODE));
+    await exec.delete(t).where(eq(t.mode, mode));
   }
 }
 
-// Operator reset (npm run seed:demo): wipes every demo record, including users and sessions.
-export async function resetDemoFull() {
-  await wipe();
-  return seedDemo();
+// ---- Per-visitor worlds. A settings row (key "world") marks each one; its updated_at is the last
+// time a visitor entered it, which drives expiry and, when the cap is reached, eviction.
+const perVisitor = (env = process.env) => env.DEMO_PER_VISITOR !== "false";
+const intEnv = (name, fallback) => {
+  const n = Number.parseInt(process.env[name] || "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
+export const worldLimits = () => ({
+  max: intEnv("DEMO_MAX_WORLDS", 200),
+  ttlHours: intEnv("DEMO_WORLD_TTL_HOURS", 8), // longer than the 4-hour demo cookie
+});
+
+export const listWorlds = () =>
+  db
+    .select({ mode: s.settings.mode, lastSeen: s.settings.updatedAt })
+    .from(s.settings)
+    .where(and(eq(s.settings.key, "world"), like(s.settings.mode, `${WORLD_PREFIX}%`)))
+    .orderBy(asc(s.settings.updatedAt));
+
+// Removes one visitor world: every row in its mode, then its uploaded files.
+export async function dropWorld(mode) {
+  if (!isDemoWorld(mode)) throw new Error(`Not a demo world: ${mode}`);
+  const files = await db.select({ key: s.uploads.key }).from(s.uploads).where(eq(s.uploads.mode, mode));
+  await db.transaction(async (tx) => {
+    await wipe(mode, tx);
+    await tx.delete(s.uploads).where(eq(s.uploads.mode, mode));
+  });
+  for (const { key } of files) await deleteObject(key).catch(() => {});
 }
 
-// Visitor reset (/api/demo/reset): demo visitors share one dataset, so this only removes the
-// guided scenario's records and restores what the scenario changes (shelter demand and capacity,
-// volunteer availability and counts, scenario flags). Users, sessions and anything other
-// visitors created stay, so nobody else is signed out.
-export async function resetDemo() {
-  await ensureDemo();
+export async function purgeDemoWorlds({ now = new Date(), ttlHours = worldLimits().ttlHours } = {}) {
+  const stale = await db
+    .select({ mode: s.settings.mode })
+    .from(s.settings)
+    .where(
+      and(
+        eq(s.settings.key, "world"),
+        like(s.settings.mode, `${WORLD_PREFIX}%`),
+        lt(s.settings.updatedAt, new Date(now.getTime() - ttlHours * 3600e3)),
+      ),
+    );
+  for (const { mode } of stale) await dropWorld(mode);
+  return { dropped: stale.length };
+}
+
+async function createWorld() {
+  await purgeDemoWorlds();
+  const { max } = worldLimits();
+  const worlds = await listWorlds();
+  // At the cap, the least recently entered worlds make room (their visitors are signed out).
+  for (const w of worlds.slice(0, Math.max(0, worlds.length - max + 1))) await dropWorld(w.mode);
+  const mode = WORLD_PREFIX + crypto.randomBytes(6).toString("hex");
+  await db.insert(s.settings).values({ mode, key: "world", value: { createdAt: new Date().toISOString() } });
+  try {
+    await seedDemo(mode);
+  } catch (err) {
+    await dropWorld(mode).catch(() => {});
+    throw err;
+  }
+  return mode;
+}
+
+async function worldUsable(mode) {
+  if (!isDemoWorld(mode)) return false;
+  const [row] = await db
+    .select({ id: s.users.id })
+    .from(s.users)
+    .innerJoin(s.settings, and(eq(s.settings.mode, s.users.mode), eq(s.settings.key, "world")))
+    .where(eq(s.users.mode, mode))
+    .limit(1);
+  return !!row;
+}
+
+const touchWorld = (mode) =>
+  db
+    .update(s.settings)
+    .set({ updatedAt: new Date() })
+    .where(and(eq(s.settings.mode, mode), eq(s.settings.key, "world")));
+
+// Operator reset (npm run seed:demo): drops every visitor world and rebuilds the shared one.
+export async function resetDemoFull() {
+  for (const w of await listWorlds()) await dropWorld(w.mode);
+  await wipe("demo");
+  return seedDemo("demo");
+}
+
+// Visitor reset (/api/demo/reset), run in the caller's world: removes the guided scenario's
+// records and restores what the scenario changes (shelter demand and capacity, volunteer
+// availability and counts, scenario flags). Users and sessions stay, so nobody is signed out;
+// in the shared world, anything other visitors created stays too.
+export async function resetDemo(mode = "demo") {
+  await ensureDemo(mode);
   const scenario = await db
     .select({ id: s.donations.id })
     .from(s.donations)
-    .where(and(eq(s.donations.mode, MODE), eq(s.donations.scenarioKey, SCENARIO_KEY)));
+    .where(and(eq(s.donations.mode, mode), eq(s.donations.scenarioKey, SCENARIO_KEY)));
   const ids = scenario.map((d) => d.id);
   await db.transaction(async (tx) => {
     if (ids.length) {
       await tx
         .delete(s.stateTransitions)
-        .where(and(eq(s.stateTransitions.mode, MODE), inArray(s.stateTransitions.donationId, ids)));
+        .where(and(eq(s.stateTransitions.mode, mode), inArray(s.stateTransitions.donationId, ids)));
       await tx.delete(s.donations).where(inArray(s.donations.id, ids)); // allocations and tokens cascade
     }
     await tx
       .delete(s.auditLogs)
-      .where(and(eq(s.auditLogs.mode, MODE), eq(s.auditLogs.correlationId, `demo_${SCENARIO_KEY}`)));
-    await tx.delete(s.settings).where(and(eq(s.settings.mode, MODE), inArray(s.settings.key, ["flags", "policy"])));
+      .where(and(eq(s.auditLogs.mode, mode), eq(s.auditLogs.correlationId, `demo_${SCENARIO_KEY}`)));
+    await tx.delete(s.settings).where(and(eq(s.settings.mode, mode), inArray(s.settings.key, ["flags", "policy"])));
     for (const [name, v] of Object.entries(SEED_VOLUNTEER_STATE)) {
       await tx
         .update(s.volunteers)
         .set(v)
-        .where(and(eq(s.volunteers.mode, MODE), eq(s.volunteers.name, name)));
+        .where(and(eq(s.volunteers.mode, mode), eq(s.volunteers.name, name)));
     }
     // Outstanding demand = seeded demand minus meals other visitors' allocations still hold.
     for (const [name, v] of Object.entries(SEED_NGO_STATE)) {
       await tx.execute(sql`update organizations o set capacity_meals_per_day = ${v.capacityMealsPerDay}, verification = ${v.verification},
         demand_meals = greatest(0, ${v.demandMeals} - coalesce((select sum(a.meals) from allocations a where a.recipient_org_id = o.id
           and a.state in ('RESERVED','VOLUNTEER_ASSIGNED','REASSIGNING','PICKUP_CONFIRMED','IN_TRANSIT','HANDOVER_PENDING')), 0))
-        where o.mode = ${MODE} and o.name = ${name}`);
+        where o.mode = ${mode} and o.name = ${name}`);
     }
-    await recomputeCapacity(tx, MODE);
+    await recomputeCapacity(tx, mode);
     // Seeded verification requests that a visitor decided go back to the review queue.
     await tx
       .update(s.organizations)
       .set({ verification: "pending" })
-      .where(and(eq(s.organizations.mode, MODE), inArray(s.organizations.name, SEED_PENDING_ORGS)));
+      .where(and(eq(s.organizations.mode, mode), inArray(s.organizations.name, SEED_PENDING_ORGS)));
   });
-  await attachSampleDocuments();
+  await attachSampleDocuments(mode);
   return { scenarioRecordsRemoved: ids.length };
 }
 
 // The seeded pending registrations carry clearly marked sample documents so a visitor can try the
-// admin review flow (open the document, then approve). Fixed keys keep resets from piling up files.
+// admin review flow (open the document, then approve). Keys are fixed per world, so resets don't
+// pile up files: the shared world uses the keys below, a visitor world a hash of them.
+const sampleKey = (mode, key) => {
+  if (mode === "demo") return key;
+  const h = crypto.createHash("sha256").update(`${mode}:${key}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}.pdf`;
+};
 const SAMPLE_DOCS = [
   {
     key: "00000000-0000-4000-8000-00000000d001.pdf",
@@ -146,15 +247,16 @@ const samplePdf = (title, name) =>
       );
     doc.end();
   });
-export async function attachSampleDocuments() {
-  for (const d of SAMPLE_DOCS) {
+export async function attachSampleDocuments(mode = "demo") {
+  for (const sample of SAMPLE_DOCS) {
+    const d = { ...sample, key: sampleKey(mode, sample.key) };
     if (!(await objectExists(d.key)))
       await putEvidence(await samplePdf(d.title, d.name), "application/pdf", { allowPdf: true, key: d.key });
     await db
       .insert(s.uploads)
       .values({
         key: d.key,
-        mode: MODE,
+        mode: mode,
         purpose: "verification",
         contentType: "application/pdf",
         bytes: 0,
@@ -165,22 +267,22 @@ export async function attachSampleDocuments() {
       await db
         .update(s.volunteers)
         .set({ licenceDocKey: d.key })
-        .where(and(eq(s.volunteers.mode, MODE), eq(s.volunteers.name, d.name)));
+        .where(and(eq(s.volunteers.mode, mode), eq(s.volunteers.name, d.name)));
     else
       await db
         .update(s.organizations)
         .set({ verificationDocKey: d.key, verificationDocKind: d.kind })
-        .where(and(eq(s.organizations.mode, MODE), eq(s.organizations.name, d.name)));
+        .where(and(eq(s.organizations.mode, mode), eq(s.organizations.name, d.name)));
   }
 }
 
-export async function ensureDemo() {
+export async function ensureDemo(mode = "demo") {
   const rows = await db
     .select({ id: s.organizations.id })
     .from(s.organizations)
-    .where(eq(s.organizations.mode, MODE))
+    .where(eq(s.organizations.mode, mode))
     .limit(1);
-  if (!rows.length) await seedDemo();
+  if (!rows.length) await seedDemo(mode);
 }
 
 // Seeded values the guided scenario (or a visitor) can change; resetDemo restores them by name.
@@ -252,25 +354,25 @@ const SEED_VOLUNTEER_STATE = {
   },
 };
 
-async function org(v) {
+async function org(mode, v) {
   const [o] = await db
     .insert(s.organizations)
-    .values({ mode: MODE, verification: "verified", city: "Greater Noida", ...v })
+    .values({ mode: mode, verification: "verified", city: "Greater Noida", ...v })
     .returning();
   return o;
 }
-async function vol(v) {
+async function vol(mode, v) {
   const [o] = await db
     .insert(s.volunteers)
-    .values({ mode: MODE, verification: "verified", available: true, ...v })
+    .values({ mode: mode, verification: "verified", available: true, ...v })
     .returning();
   return o;
 }
 
-export async function seedDemo() {
+export async function seedDemo(mode = "demo") {
   const O = {};
   // ---- Donors (fictional)
-  O.anand = await org({
+  O.anand = await org(mode, {
     kind: "donor",
     ...DEMO_ORGS.anand,
     contactName: "Meera Sharma",
@@ -278,7 +380,7 @@ export async function seedDemo() {
     fssaiLicense: "FSSAI-DEMO-0001",
     plan: "hospitality",
   });
-  O.spice = await org({
+  O.spice = await org(mode, {
     kind: "donor",
     subtype: "restaurant",
     name: "Spice Route Restaurant",
@@ -289,7 +391,7 @@ export async function seedDemo() {
     address: "Sector 18 (fictional)",
     plan: "starter",
   });
-  O.ganga = await org({
+  O.ganga = await org(mode, {
     kind: "donor",
     subtype: "hotel",
     name: "Hotel Ganga Residency",
@@ -300,7 +402,7 @@ export async function seedDemo() {
     address: "Kaushambi (fictional)",
     plan: "hospitality",
   });
-  O.dilli = await org({
+  O.dilli = await org(mode, {
     kind: "donor",
     subtype: "catering",
     name: "Dilli Darbar Caterers",
@@ -311,7 +413,7 @@ export async function seedDemo() {
     address: "Karol Bagh (fictional)",
     plan: "professional",
   });
-  O.info = await org({
+  O.info = await org(mode, {
     kind: "donor",
     subtype: "corporate_cafeteria",
     name: "InfoBridge Tech Cafeteria",
@@ -322,7 +424,7 @@ export async function seedDemo() {
     address: "Sector 62 (fictional)",
     plan: "enterprise",
   });
-  O.gupta = await org({
+  O.gupta = await org(mode, {
     kind: "donor",
     subtype: "catering",
     name: "Gupta Sweets & Catering",
@@ -342,7 +444,7 @@ export async function seedDemo() {
     allowsHotFood: true,
     reliability: 0.92,
   };
-  O.shelterA = await org({
+  O.shelterA = await org(mode, {
     ...ngoBase,
     subtype: "shelter",
     name: "Asha Night Shelter (Shelter A)",
@@ -355,7 +457,7 @@ export async function seedDemo() {
     demandMeals: 90,
     contactName: "Warden Kavita Singh",
   });
-  O.shelterB = await org({
+  O.shelterB = await org(mode, {
     ...ngoBase,
     subtype: "shelter",
     name: "Roshni Rain Basera (Shelter B)",
@@ -368,7 +470,7 @@ export async function seedDemo() {
     demandMeals: 60,
     reliability: 0.9,
   });
-  O.jain = await org({
+  O.jain = await org(mode, {
     ...ngoBase,
     subtype: "ngo",
     name: "Jain Bhojan Seva Trust",
@@ -381,7 +483,7 @@ export async function seedDemo() {
     capacityRemaining: 150,
     demandMeals: 70,
   });
-  O.udaan = await org({
+  O.udaan = await org(mode, {
     ...ngoBase,
     subtype: "ngo",
     name: "Udaan Day Care Centre",
@@ -393,7 +495,7 @@ export async function seedDemo() {
     capacityRemaining: 0,
     demandMeals: 40,
   });
-  O.sahara = await org({
+  O.sahara = await org(mode, {
     ...ngoBase,
     subtype: "ngo",
     name: "Sahara Student Hostel",
@@ -405,7 +507,7 @@ export async function seedDemo() {
     capacityRemaining: 120,
     demandMeals: 0,
   });
-  O.gyan = await org({
+  O.gyan = await org(mode, {
     ...ngoBase,
     subtype: "ngo",
     name: "Gyan Jyoti Children's Home",
@@ -419,7 +521,7 @@ export async function seedDemo() {
     demandMeals: 80,
     dietaryAccepts: ["veg", "nonveg"],
   });
-  O.navjeevan = await org({
+  O.navjeevan = await org(mode, {
     ...ngoBase,
     subtype: "shelter",
     name: "Navjeevan Shelter",
@@ -433,7 +535,7 @@ export async function seedDemo() {
     demandMeals: 150,
     dietaryAccepts: ["veg", "nonveg", "jain"],
   });
-  O.horizon = await org({
+  O.horizon = await org(mode, {
     ...ngoBase,
     subtype: "ngo",
     name: "New Horizon Trust",
@@ -449,7 +551,7 @@ export async function seedDemo() {
 
   // ---- Volunteers (fictional)
   const V = {};
-  V.rohit = await vol({
+  V.rohit = await vol(mode, {
     name: "Rohit Chauhan",
     vehicle: "van",
     capacityMeals: 120,
@@ -462,7 +564,7 @@ export async function seedDemo() {
     idType: "driving_licence",
     idLast4: "4821",
   });
-  V.neha = await vol({
+  V.neha = await vol(mode, {
     name: "Neha Bhati",
     vehicle: "car",
     capacityMeals: 80,
@@ -475,7 +577,7 @@ export async function seedDemo() {
     idType: "aadhaar",
     idLast4: "7310",
   });
-  V.imran = await vol({
+  V.imran = await vol(mode, {
     name: "Imran Qureshi",
     vehicle: "car",
     capacityMeals: 80,
@@ -488,7 +590,7 @@ export async function seedDemo() {
     idType: "driving_licence",
     idLast4: "1190",
   });
-  V.pooja = await vol({
+  V.pooja = await vol(mode, {
     name: "Pooja Yadav",
     vehicle: "bike",
     capacityMeals: 30,
@@ -501,7 +603,7 @@ export async function seedDemo() {
     idType: "aadhaar",
     idLast4: "0925",
   });
-  V.sandeep = await vol({
+  V.sandeep = await vol(mode, {
     name: "Sandeep Rawat",
     vehicle: "scooter",
     capacityMeals: 25,
@@ -520,7 +622,7 @@ export async function seedDemo() {
     (
       await db
         .insert(s.users)
-        .values({ mode: MODE, email: `demo.${role}@demo.annsetu.local`, name, role, orgId: orgId ?? null })
+        .values({ mode: mode, email: `demo.${role}@demo.annsetu.local`, name, role, orgId: orgId ?? null })
         .returning()
     )[0];
   await mk("donor", "Meera Sharma (demo donor)", O.anand.id);
@@ -621,7 +723,7 @@ export async function seedDemo() {
   }
   await db.insert(s.demandLog).values(
     Array.from({ length: 42 }, (_, i) => ({
-      mode: MODE,
+      mode: mode,
       orgId: O.shelterA.id,
       day: new Date(days(i + 1).getTime() + 19800000).toISOString().slice(0, 10),
       meals: 70 + (i % 7) * 4,
@@ -634,7 +736,7 @@ export async function seedDemo() {
     const [d] = await db
       .insert(s.donations)
       .values({
-        mode: MODE,
+        mode: mode,
         donorOrgId: h.donor.id,
         title: h.title,
         mealsTotal: h.meals,
@@ -666,7 +768,7 @@ export async function seedDemo() {
     const [a] = await db
       .insert(s.allocations)
       .values({
-        mode: MODE,
+        mode: mode,
         donationId: d.id,
         recipientOrgId: h.ngo.id,
         volunteerId: h.v.id,
@@ -707,7 +809,7 @@ export async function seedDemo() {
     ];
     await db.insert(s.stateTransitions).values(
       chain.map(([f, to, at]) => ({
-        mode: MODE,
+        mode: mode,
         entityType: "allocation",
         entityId: a.id,
         donationId: d.id,
@@ -726,7 +828,7 @@ export async function seedDemo() {
   const [dd] = await db
     .insert(s.donations)
     .values({
-      mode: MODE,
+      mode: mode,
       donorOrgId: O.ganga.id,
       title: "Hotel banquet surplus (disputed handover)",
       mealsTotal: 50,
@@ -752,7 +854,7 @@ export async function seedDemo() {
   const [da] = await db
     .insert(s.allocations)
     .values({
-      mode: MODE,
+      mode: mode,
       donationId: dd.id,
       recipientOrgId: O.gyan.id,
       volunteerId: V.pooja.id,
@@ -778,7 +880,7 @@ export async function seedDemo() {
       ["IN_TRANSIT", "HANDOVER_PENDING"],
       ["HANDOVER_PENDING", "DISPUTED"],
     ].map(([f, to], i) => ({
-      mode: MODE,
+      mode: mode,
       entityType: "allocation",
       entityId: da.id,
       donationId: dd.id,
@@ -792,7 +894,7 @@ export async function seedDemo() {
     })),
   );
   await db.insert(s.auditLogs).values({
-    mode: MODE,
+    mode: mode,
     actorLabel: "Seed data",
     actorRole: "system",
     action: "demo.seeded",
@@ -801,7 +903,7 @@ export async function seedDemo() {
   });
 
   // ---- Items for the safety queue, created through the real services (so screening is genuine)
-  const donorCtx = (o) => makeCtx(MODE, { type: "system", role: "donor", orgId: o.id, label: `Seed for ${o.name}` });
+  const donorCtx = (o) => makeCtx(mode, { type: "system", role: "donor", orgId: o.id, label: `Seed for ${o.name}` });
   const missing = await createDonation(donorCtx(O.spice), {
     title: "Spice Route — dinner service surplus",
     mealsTotal: 40,
@@ -831,20 +933,25 @@ export async function seedDemo() {
     scenarioKey: "seed-hold",
   });
   await submitDonation(donorCtx(O.info), warm.id, { autoMatch: false });
-  await (await import("./operations")).monthly(MODE);
-  await attachSampleDocuments();
+  await (await import("./operations")).monthly(mode);
+  await attachSampleDocuments(mode);
   return { orgs: Object.keys(O).length, volunteers: Object.keys(V).length };
 }
 
-export async function enterDemo(role) {
+// Signs a visitor into the demo as `role`. A visitor already in a world of their own (switching
+// roles) stays in it; anyone else gets a freshly seeded world.
+export async function enterDemo(role, { world } = {}) {
   if (!demoEnabled()) throw new AppError("DEMO_DISABLED", "Demo mode is disabled in this deployment", 403);
   if (!["donor", "ngo", "volunteer", "admin"].includes(role)) throw new AppError("BAD_ROLE", "Unknown demo role", 400);
-  await ensureDemo();
+  let mode = "demo";
+  if (perVisitor()) mode = (await worldUsable(world)) ? world : await createWorld();
+  else await ensureDemo(mode);
   const [user] = await db
     .select()
     .from(s.users)
-    .where(eq(s.users.mode, MODE))
-    .then((rows) => rows.filter((u) => u.role === role));
-  const sess = await createSession(user.id, MODE);
-  return { ...sess, user };
+    .where(and(eq(s.users.mode, mode), eq(s.users.role, role)))
+    .limit(1);
+  if (isDemoWorld(mode)) await touchWorld(mode);
+  const sess = await createSession(user.id, mode);
+  return { ...sess, user, mode, created: mode !== world && isDemoWorld(mode) };
 }

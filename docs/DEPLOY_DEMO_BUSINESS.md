@@ -60,8 +60,14 @@ start without them:
   `SMTP_HOST` and `MAIL_FROM` if you want password resets to work.
 - `TRUSTED_PROXY_COUNT=1` behind a hosting proxy, as above.
 
-The demo is one shared fictional world: every visitor sees the same records, and **Reset demo**
-resets it for everyone.
+Each visitor gets a private copy of the fictional world when they first enter the demo, so their
+changes never show up for anyone else, and **Reset demo** only resets their copy. Switching roles
+keeps the same copy. Copies are deleted after `DEMO_WORLD_TTL_HOURS` (default 8) without a visit,
+by the nightly jobs and whenever a new copy is made; at `DEMO_MAX_WORLDS` (default 200) the least
+recently used copy is removed to make room, which signs its visitor out. A copy is about 20
+organisations and volunteers plus their history, and takes well under a second to seed. Set
+`DEMO_PER_VISITOR=false` to go back to one shared world. The public demo map on the landing page
+always shows the shared world.
 
 **AWS**: the SAM template and Lambda design are parked on the `parked/aws` branch and are not
 maintained on main.

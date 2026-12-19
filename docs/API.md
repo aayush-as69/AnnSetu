@@ -11,8 +11,8 @@ Roles: **P** public, **D** donor, **N** NGO, **V** volunteer, **A** admin.
 | `POST /auth/login` · `POST /auth/logout` · `GET /auth/me` | P | Session. Login limited to 8 / 5 min per IP+email |
 | `POST /auth/forgot` · `POST /auth/reset` | P | Single-use 30-min reset token. Local mode returns the link (no email service) |
 | `POST /contact` | P | Store a contact message |
-| `POST /demo/enter` | P | Start a demo session `{role}` (disabled if `DEMO_ENABLED≠true` in production) |
-| `POST /demo/reset` · `GET/POST /demo/scenario` | demo | Reset demo data; scenario status/actions |
+| `POST /demo/enter` | P | Start a demo session `{role}` in a private copy of the demo world (kept when switching roles; disabled if `DEMO_ENABLED≠true` in production) |
+| `POST /demo/reset` · `GET/POST /demo/scenario` | demo | Reset the caller's demo copy; scenario status/actions |
 | `GET/PATCH /profile` | D N V (GET: A) | Own organisation / volunteer profile, demand, capacity, availability |
 | `GET/POST /donations` | D (A list) | List / create (`submit:true` also screens and matches) |
 | `GET /donations/:id` | D N V A | Detail with transitions; non-parties get 404; coordinates coarsened for non-owners |

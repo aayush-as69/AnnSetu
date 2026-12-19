@@ -18,7 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
-// Every operational table carries `mode` ('live' | 'demo' | 'test'). Demo and production
+// Every operational table carries `mode` ('live' | 'demo' | 'demo-<id>' | 'test'). Demo and production
 // data live in the same database but are never queried together: every service query
 // filters by the session's mode.
 const ts = (name) => timestamp(name, { withTimezone: true });

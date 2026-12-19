@@ -76,8 +76,8 @@ export default function RescueDemo() {
       />
       <Notice tone="warn">
         Simulation: fictional organisations, volunteers and events. Failures are simulated and nobody is GPS-tracked.
-        This is one shared demo: other visitors see the same records, and Reset restores the seeded starting state for
-        everyone.
+        This copy of the demo is yours alone: other visitors never see your changes, and Reset restores the seeded
+        starting state.
       </Notice>
       <div className="mt-6 grid gap-6 lg:grid-cols-[360px_1fr]">
         <div className="space-y-6">

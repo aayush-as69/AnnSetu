@@ -11,9 +11,30 @@ import { applyRetention } from "./retention";
 
 import { setSetting } from "./core";
 import { logger } from "./log";
+import { demoEnabled } from "./config";
+import { listWorlds, purgeDemoWorlds } from "./demo";
+
+// "demo" covers the shared demo world and every visitor's private copy of it.
 export async function runJobs(mode = "live", lane = "all") {
   if (!["demo", "live"].includes(mode) || !["urgent", "alerts", "maintenance", "all"].includes(lane))
     throw Error("Unknown schedule");
+  if (mode === "live") return runFor(mode, lane);
+  const modes = ["demo", ...(await listWorlds()).map((w) => w.mode)];
+  const results = {};
+  const failed = [];
+  for (const m of modes) {
+    try {
+      results[m] = await runFor(m, lane);
+    } catch (err) {
+      failed.push(m);
+      results[m] = { error: err.message };
+    }
+  }
+  if (failed.length) throw Error(`Scheduled tasks failed in ${failed.join(", ")}`);
+  return results;
+}
+
+async function runFor(mode, lane) {
   const results = {};
   const failures = [];
   async function run(name, fn) {
@@ -38,6 +59,7 @@ export async function runJobs(mode = "live", lane = "all") {
       await run("orphanUploads", () => deleteOrphanUploads());
       await run("sessions", () => purgeExpiredSessions());
       await run("retention", () => applyRetention());
+      if (demoEnabled()) await run("demoWorlds", () => purgeDemoWorlds());
     }
   }
   const tasks = { urgent, alerts, maintenance };
