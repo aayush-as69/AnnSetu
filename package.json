@@ -1,0 +1,53 @@
+{
+  "name": "annsetu-v3",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "db:push": "drizzle-kit push --config=drizzle.config.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:generate": "drizzle-kit generate --config=drizzle.config.mjs",
+    "seed:demo": "node --import ./scripts/register.mjs scripts/seed-demo.mjs",
+    "create-admin": "node --import ./scripts/register.mjs scripts/create-admin.mjs",
+    "sweep": "node --import ./scripts/register.mjs scripts/sweep.mjs",
+    "jobs": "node --import ./scripts/register.mjs scripts/jobs.mjs",
+    "test:full": "node scripts/check-local.mjs",
+    "test:ui": "node scripts/ui-check.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1192.0",
+    "@tanstack/react-query": "^5.108.8",
+    "dotenv": "17.3.1",
+    "drizzle-orm": "0.45.2",
+    "jsqr": "1.4.0",
+    "leaflet": "^1.9.4",
+    "leaflet.markercluster": "^2.0.0",
+    "lucide-react": "^1.94.0",
+    "next": "16.4.6",
+    "nodemailer": "^6.9.16",
+    "pdfkit": "^0.21.0",
+    "pg": "8.20.0",
+    "qrcode": "^1.5.4",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@tailwindcss/postcss": "4.1.17",
+    "drizzle-kit": "0.31.10",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.4.6",
+    "playwright": "^1.63.0",
+    "postcss": "8.5.23",
+    "prettier": "^3.3.3",
+    "tailwindcss": "4.1.17",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}
