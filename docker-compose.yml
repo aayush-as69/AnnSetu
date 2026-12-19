@@ -1,0 +1,59 @@
+# Local full stack: PostgreSQL + app. No AWS account, credit card or API keys required.
+# Note: NODE_ENV=production inside the container, but ANNSETU_ENV=local keeps demo mode available.
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: app_db }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 10 }
+  migrate:
+    build: .
+    command: ["node", "scripts/migrate.mjs"]
+    environment: { DATABASE_URL: "postgresql://postgres:postgres@db:5432/app_db" }
+    depends_on: { db: { condition: service_healthy } }
+  app:
+    build: .
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/app_db"
+      ANNSETU_ENV: local
+      DEMO_ENABLED: "true"
+      TOKEN_SECRET: ${TOKEN_SECRET:-local-compose-token-secret-change-me}
+      INTERNAL_CRON_SECRET: ${INTERNAL_CRON_SECRET:-local-compose-cron-secret}
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  urgent:
+    image: busybox:1.36
+    command:
+      [
+        "sh",
+        "-c",
+        "while true; do for m in live demo; do wget -T 45 -q -O- --header \"x-cron-secret: $$INTERNAL_CRON_SECRET\" --header 'content-type: application/json' --post-data \"{\\\"lane\\\":\\\"urgent\\\",\\\"mode\\\":\\\"$$m\\\"}\" http://app:3000/api/internal/jobs; echo; done; sleep 45; done",
+      ]
+    environment:
+      INTERNAL_CRON_SECRET: ${INTERNAL_CRON_SECRET:-local-compose-cron-secret}
+    depends_on: [app]
+  alerts:
+    image: busybox:1.36
+    command:
+      [
+        "sh",
+        "-c",
+        "while true; do for m in live demo; do wget -T 45 -q -O- --header \"x-cron-secret: $$INTERNAL_CRON_SECRET\" --header 'content-type: application/json' --post-data \"{\\\"lane\\\":\\\"alerts\\\",\\\"mode\\\":\\\"$$m\\\"}\" http://app:3000/api/internal/jobs; echo; done; sleep 15; done",
+      ]
+    environment:
+      INTERNAL_CRON_SECRET: ${INTERNAL_CRON_SECRET:-local-compose-cron-secret}
+    depends_on: [app]
+  maintenance:
+    image: busybox:1.36
+    command:
+      [
+        "sh",
+        "-c",
+        "while true; do for m in live demo; do wget -T 45 -q -O- --header \"x-cron-secret: $$INTERNAL_CRON_SECRET\" --header 'content-type: application/json' --post-data \"{\\\"lane\\\":\\\"maintenance\\\",\\\"mode\\\":\\\"$$m\\\"}\" http://app:3000/api/internal/jobs; echo; done; sleep 1800; done",
+      ]
+    environment:
+      INTERNAL_CRON_SECRET: ${INTERNAL_CRON_SECRET:-local-compose-cron-secret}
+    depends_on: [app]
+volumes:
+  pgdata: {}
