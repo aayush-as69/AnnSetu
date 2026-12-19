@@ -1,0 +1,8 @@
+.next
+node_modules
+drizzle
+public
+package-lock.json
+coverage
+*.md
+src/app/fonts
