@@ -1,8 +1,8 @@
 import { AppError } from "./errors";
 
-// In-memory sliding-window limiter. Adequate for a single instance and local mode. In AWS the
-// equivalent control is API Gateway throttling / usage plans (see infra/template.yaml) because
-// in-memory state is not shared across Lambda or container instances.
+// In-memory sliding-window limiter. Adequate for a single instance and local mode; the state is
+// not shared across instances, so a multi-instance deployment needs throttling at the proxy or
+// load balancer as well.
 const buckets = globalThis.__annsetuBuckets || (globalThis.__annsetuBuckets = new Map());
 
 export function rateLimit(key, limit, windowMs) {
@@ -17,6 +17,15 @@ export function rateLimit(key, limit, windowMs) {
   buckets.set(key, arr);
   if (buckets.size > 5000)
     for (const [k, v] of buckets) if (!v.length || now - v[v.length - 1] > windowMs * 4) buckets.delete(k);
+}
+
+// Per-client limit for anonymous endpoints. When the client address is unknown (no trusted proxy
+// configured, so clientIp() returns "direct"), every visitor would share one small bucket and one
+// script could block the endpoint for everybody. In that case a larger site-wide ceiling applies
+// instead, which still stops floods without locking out ordinary users.
+export function limitClient(client, name, perClient, windowMs, siteWide) {
+  if (!client || client === "direct") return rateLimit(`${name}:site`, siteWide, windowMs);
+  return rateLimit(`${name}:${client}`, perClient, windowMs);
 }
 
 export function resetRateLimits() {

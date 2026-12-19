@@ -213,9 +213,17 @@ export async function createPasswordReset(emailRaw, mode = "live") {
     .limit(1);
   if (!user || !user.passwordHash) return null; // never reveal whether the account exists
   const token = crypto.randomBytes(24).toString("base64url");
-  await db
-    .insert(s.passwordResets)
-    .values({ userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 30 * 60000) });
+  // Only the newest link works: earlier unused links for the account stop working when a new
+  // one is issued.
+  await db.transaction(async (tx) => {
+    await tx
+      .update(s.passwordResets)
+      .set({ usedAt: new Date() })
+      .where(and(eq(s.passwordResets.userId, user.id), isNull(s.passwordResets.usedAt)));
+    await tx
+      .insert(s.passwordResets)
+      .values({ userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 30 * 60000) });
+  });
   return token;
 }
 
@@ -233,6 +241,11 @@ export async function consumePasswordReset(token, newPassword) {
     .where(and(eq(s.passwordResets.id, row.id), isNull(s.passwordResets.usedAt)))
     .returning();
   if (!updated.length) throw new AppError("RESET_INVALID", "This reset link has already been used", 400);
+  // Any other outstanding link for the account dies with this reset.
+  await db
+    .update(s.passwordResets)
+    .set({ usedAt: new Date() })
+    .where(and(eq(s.passwordResets.userId, row.userId), isNull(s.passwordResets.usedAt)));
   await db
     .update(s.users)
     .set({ passwordHash: await hashPassword(newPassword) })

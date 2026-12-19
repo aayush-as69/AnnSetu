@@ -139,24 +139,56 @@ function shapeAllocation(a, P, viewer, { slim = false } = {}) {
 
 // Newest first, `limit` per page (default 50, at most 200). Pass the returned nextCursor as
 // `before` for the next page.
-export async function listAllocations(session, { states, scope, limit = 50, before } = {}) {
+// Which allocations the caller may see: its own as NGO, volunteer or donor; all of the mode as admin.
+function allocationScope(session) {
   const mode = session.mode;
   const conds = [eq(s.allocations.mode, mode)];
   if (session.role === "ngo") conds.push(eq(s.allocations.recipientOrgId, session.orgId));
   else if (session.role === "volunteer") conds.push(eq(s.allocations.volunteerId, session.volunteerId));
-  else if (session.role === "donor") {
-    const ids = await db
-      .select({ id: s.donations.id })
-      .from(s.donations)
-      .where(and(eq(s.donations.mode, mode), eq(s.donations.donorOrgId, session.orgId)));
-    if (!ids.length) return [];
+  else if (session.role === "donor")
     conds.push(
       inArray(
         s.allocations.donationId,
-        ids.map((i) => i.id),
+        db
+          .select({ id: s.donations.id })
+          .from(s.donations)
+          .where(and(eq(s.donations.mode, mode), eq(s.donations.donorOrgId, session.orgId))),
       ),
     );
-  } else if (session.role !== "admin") throw forbidden();
+  else if (session.role !== "admin") throw forbidden();
+  return conds;
+}
+
+// One allocation by id, under the same visibility rules as the list; null when not visible.
+export async function allocationFor(session, id) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) return null;
+  const rows = await db
+    .select()
+    .from(s.allocations)
+    .where(and(...allocationScope(session), eq(s.allocations.id, id)))
+    .limit(1);
+  if (!rows.length) return null;
+  const P = await loadParties(session.mode, rows);
+  return shapeAllocation(rows[0], P, session, { slim: true });
+}
+
+// Every visible allocation, newest first, read page by page for exports. Stops at `max` rows and
+// says so, rather than cutting the list without notice.
+export async function allAllocations(session, { max = 10000 } = {}) {
+  const out = [];
+  let before = null;
+  do {
+    const page = await listAllocations(session, { limit: 200, before });
+    out.push(...page);
+    before = page.nextCursor;
+  } while (before && out.length < max);
+  out.truncated = !!before;
+  return out;
+}
+
+export async function listAllocations(session, { states, scope, limit = 50, before } = {}) {
+  const mode = session.mode;
+  const conds = allocationScope(session);
   if (states?.length) conds.push(inArray(s.allocations.state, states));
   if (scope === "active")
     conds.push(sql`${s.allocations.state} not in ('COMPLETED','FAILED','CANCELLED','REJECTED','EXPIRED')`);

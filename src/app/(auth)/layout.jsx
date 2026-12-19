@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { fraunces } from "../fonts";
 import { Logo } from "@/components/ui";
+
+// Rendered per request so each response carries the CSP nonce (see src/lib/csp.js).
+export const dynamic = "force-dynamic";
 export default function AuthLayout({ children }) {
   return (
     <div className={`min-h-screen ${fraunces.variable}`}>

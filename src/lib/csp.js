@@ -12,6 +12,12 @@ export const DYNAMIC_PREFIXES = [
   "/onboarding",
   "/rescue-demo",
   "/verification",
+  // Sign-in, registration and password pages handle credentials, so they get the nonce policy too.
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/demo",
 ];
 export const isDynamicPage = (pathname) =>
   DYNAMIC_PREFIXES.some((p) => pathname === p.replace(/\/$/, "") || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));

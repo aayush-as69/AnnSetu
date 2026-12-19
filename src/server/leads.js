@@ -7,7 +7,7 @@ import * as s from "@/db/schema";
 import { AppError, notFound, conflict } from "./errors";
 import { audit, notify, systemCtx } from "./core";
 import { normalizePhone } from "./messaging";
-import { rateLimit } from "./ratelimit";
+import { limitClient, rateLimit } from "./ratelimit";
 import * as rescue from "./rescue";
 
 const num = z.coerce.number();
@@ -42,7 +42,7 @@ export async function createLead({ mode, ip, input }) {
     // Looks accepted to a bot, stores nothing.
     return { ok: true, id: null };
   }
-  rateLimit(`lead:ip:${ip}`, 5, 3600000);
+  limitClient(ip, "lead:ip", 5, 3600000, 100);
   rateLimit(`lead:phone:${phone}`, 3, 3600000);
   const [row] = await db
     .insert(s.leads)

@@ -1,5 +1,6 @@
 // REST API definition. Every route declares the roles allowed; RBAC, ownership checks and
 // validation happen here and in the service layer, never in the client.
+import crypto from "node:crypto";
 import { z, ZodError } from "zod";
 import { NextResponse } from "next/server";
 import { and, desc, eq, isNull, isNotNull } from "drizzle-orm";
@@ -7,7 +8,7 @@ import { db } from "@/db";
 import * as s from "@/db/schema";
 import { AppError, forbidden, notFound } from "./errors";
 import { demoEnabled, cronSecret } from "./config";
-import { rateLimit, assertNotLocked, recordFailure, clearFailures } from "./ratelimit";
+import { rateLimit, limitClient, assertNotLocked, recordFailure, clearFailures } from "./ratelimit";
 import * as auth from "./auth";
 import { sessionCtx, idempotent, setSetting, getPolicy, newCorrelationId, audit } from "./core";
 import { logger } from "./log";
@@ -31,7 +32,6 @@ import * as realtime from "./realtime";
 import { runJobs } from "./jobs";
 
 export const COOKIE = "annsetu_session";
-const prodCookie = () => process.env.ANNSETU_ENV === "production";
 
 // ------------------------------------------------------------- schemas
 const iso = z
@@ -104,13 +104,84 @@ export function clientIp(req, env = process.env) {
   return chain[Math.max(0, chain.length - hops)];
 }
 const ip = (req) => clientIp(req);
+// Shared-secret check for the jobs endpoints, compared in constant time.
+function cronAuthorized(req) {
+  const secret = cronSecret();
+  const given = req.headers.get("x-cron-secret") || "";
+  if (!secret) return false;
+  const a = crypto.createHash("sha256").update(given).digest();
+  const b = crypto.createHash("sha256").update(secret).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+// "null" (sandboxed frames, file: pages) and malformed origins are never our own host.
+const originHost = (origin) => {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null;
+  }
+};
+// JSON bodies are small forms; uploads have their own route and limit. A body over the limit is
+// refused before it is parsed, by Content-Length and again while streaming.
+export const MAX_JSON_BYTES = 64 * 1024;
+async function readJson(req) {
+  const declared = Number(req.headers.get("content-length") || 0);
+  const tooLarge = () => new AppError("PAYLOAD_TOO_LARGE", "Request body is too large", 413);
+  if (declared > MAX_JSON_BYTES) throw tooLarge();
+  if (!req.body) return {};
+  const reader = req.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_JSON_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  } catch {
+    return {};
+  }
+}
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+// Reset links on screen: only with DEV_RESET_LINKS=true, never in production, and only for a
+// request addressed to this machine.
+export function devResetLinks(req, env = process.env) {
+  if (env.ANNSETU_ENV === "production" || env.DEV_RESET_LINKS !== "true") return false;
+  let host = "";
+  try {
+    host = new URL(req.url).hostname;
+  } catch {
+    return false;
+  }
+  return LOCAL_HOSTS.has(host);
+}
 const ok = (data, status = 200) => NextResponse.json(data, { status });
-function withCookie(res, token, maxAge) {
-  res.cookies.set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: prodCookie(), path: "/", maxAge });
+// Secure whenever the visitor is on HTTPS, not only in production mode: a local-mode demo served
+// over HTTPS still needs it. Behind a trusted proxy, its X-Forwarded-Proto says how the visitor
+// connected.
+export function secureCookie(req, env = process.env) {
+  if (env.ANNSETU_ENV === "production") return true;
+  if (!req) return false;
+  const hops = Number.parseInt(env.TRUSTED_PROXY_COUNT || "0", 10) || 0;
+  const forwarded = hops ? (req.headers.get("x-forwarded-proto") || "").split(",")[0].trim() : "";
+  try {
+    return (forwarded || new URL(req.url).protocol.replace(":", "")) === "https";
+  } catch {
+    return false;
+  }
+}
+function withCookie(res, token, maxAge, req) {
+  res.cookies.set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: secureCookie(req), path: "/", maxAge });
   return res;
 }
-const clearCookie = (res) => {
-  res.cookies.set(COOKIE, "", { httpOnly: true, sameSite: "lax", secure: prodCookie(), path: "/", maxAge: 0 });
+const clearCookie = (res, req) => {
+  res.cookies.set(COOKIE, "", { httpOnly: true, sameSite: "lax", secure: secureCookie(req), path: "/", maxAge: 0 });
   return res;
 };
 const csvCell = (v) => {
@@ -166,8 +237,7 @@ const ALLOC_ACTIONS = z.discriminatedUnion("action", [
 ]);
 
 async function receiptPdf(session, id) {
-  const rows = await q.listAllocations(session, {});
-  const a = rows.find((r) => r.id === id);
+  const a = await q.allocationFor(session, id);
   if (!a || !a.receiptNo) throw notFound("Receipt");
   return pdfBuffer((doc) => {
     doc.fontSize(20).fillColor("#123C32").text("AnnSetu — Delivery Receipt", { underline: false });
@@ -195,7 +265,9 @@ async function receiptPdf(session, id) {
 }
 
 async function reportData(session) {
-  const allocs = await q.listAllocations(session, {});
+  const allocs = await q.allAllocations(session);
+  if (allocs.truncated)
+    throw new AppError("EXPORT_TOO_LARGE", "Too many rescues to export at once. Contact support.", 413);
   return allocs.map((a) => ({
     receipt: a.receiptNo || "",
     date: (a.completedAt || a.createdAt)?.toISOString?.() || "",
@@ -319,7 +391,7 @@ export const ROUTES = [
     roles: PUBLIC,
     h: async ({ req }) => {
       if (!demoEnabled()) throw notFound("Demo");
-      rateLimit("map:" + ip(req), 60, 60000);
+      limitClient(ip(req), "map", 60, 60000, 600);
       const data = await q.mapData({ mode: "demo", role: "admin" });
       const coarse = (x) => (Number.isFinite(x) ? Number(x.toFixed(2)) : null);
       const point = (p, label) => ({ label, lat: coarse(p.lat), lng: coarse(p.lng) });
@@ -353,7 +425,7 @@ export const ROUTES = [
       rateLimit(`reg:${ip(req)}:${input.email.toLowerCase()}`, 6, 600000);
       const u = await auth.registerAccount(input, "live");
       const sess = await auth.createSession(u.id, "live");
-      return withCookie(ok({ ok: true, role: u.role }), sess.token, sess.maxAge);
+      return withCookie(ok({ ok: true, role: u.role }), sess.token, sess.maxAge, req);
     },
   },
   {
@@ -374,7 +446,7 @@ export const ROUTES = [
       }
       clearFailures(`loginfail:${email}`);
       const sess = await auth.createSession(u.id, "live");
-      return withCookie(ok({ ok: true, role: u.role }), sess.token, sess.maxAge);
+      return withCookie(ok({ ok: true, role: u.role }), sess.token, sess.maxAge, req);
     },
   },
   {
@@ -383,7 +455,7 @@ export const ROUTES = [
     roles: PUBLIC,
     h: async ({ req }) => {
       await auth.destroySession(req.cookies.get(COOKIE)?.value);
-      return clearCookie(ok({ ok: true }));
+      return clearCookie(ok({ ok: true }), req);
     },
   },
   {
@@ -412,12 +484,14 @@ export const ROUTES = [
       const b = z.object({ email: z.string().email() }).parse(body);
       rateLimit(`forgot:${ip(req)}:${b.email.toLowerCase()}`, 5, 600000);
       const token = await auth.createPasswordReset(b.email, "live");
-      // No email service is configured locally: in non-production the link is returned so the flow can be tested.
-      const local = process.env.ANNSETU_ENV !== "production";
-      if (!local && token) {
+      // The link goes by email only. Showing it on screen is a developer convenience that needs
+      // DEV_RESET_LINKS=true outside production and a request to localhost, so a public
+      // deployment (even one running in local mode for the demo) never hands out reset links.
+      const devLink = devResetLinks(req);
+      if (token && !devLink) {
         try {
           const send = emailSender();
-          if (!send) throw Error();
+          if (!send) throw Error("No mail transport configured");
           await send({
             to: b.email.trim().toLowerCase(),
             subject: "Reset your AnnSetu password",
@@ -435,8 +509,8 @@ export const ROUTES = [
         ok: true,
         message:
           "If your email is registered, check your inbox for a reset link. If it does not arrive, contact support.",
-        devResetLink: local && token ? `/reset-password?token=${token}` : undefined,
-        delivery: local ? "local development mailbox (Amazon SES is not configured)" : "email",
+        devResetLink: devLink && token ? `/reset-password?token=${token}` : undefined,
+        delivery: devLink ? "local development mailbox (no email sent)" : "email",
       });
     },
   },
@@ -445,8 +519,9 @@ export const ROUTES = [
     p: "/auth/reset",
     roles: PUBLIC,
     h: async ({ req, body }) => {
-      rateLimit(`reset:${ip(req)}`, 8, 600000);
+      limitClient(ip(req), "reset", 8, 600000, 100);
       const b = z.object({ token: z.string().min(10).max(100), password: z.string().min(10).max(128) }).parse(body);
+      rateLimit(`reset:token:${b.token.slice(0, 24)}`, 5, 600000);
       await auth.consumePasswordReset(b.token, b.password);
       return ok({ ok: true });
     },
@@ -489,10 +564,10 @@ export const ROUTES = [
     roles: PUBLIC,
     h: async ({ req, body }) => {
       if (!demoEnabled()) throw new AppError("DEMO_DISABLED", "Demo mode is disabled in this deployment", 403);
-      rateLimit(`demo:${ip(req)}`, 30, 60000);
+      limitClient(ip(req), "demo", 30, 60000, 300);
       const b = z.object({ role: z.enum(["donor", "ngo", "volunteer", "admin"]) }).parse(body);
       const r = await demo.enterDemo(b.role);
-      return withCookie(ok({ ok: true, role: b.role }), r.token, 4 * 3600);
+      return withCookie(ok({ ok: true, role: b.role }), r.token, 4 * 3600, req);
     },
   },
   {
@@ -556,7 +631,8 @@ export const ROUTES = [
     p: "/a/:token",
     roles: PUBLIC,
     h: async ({ req, params }) => {
-      rateLimit(`onetap:${ip(req)}`, 30, 60000);
+      limitClient(ip(req), "onetap", 30, 60000, 300);
+      rateLimit(`onetap:link:${String(params.token).slice(0, 32)}`, 20, 60000);
       return ok(await onetap.viewLink(params.token));
     },
   },
@@ -565,7 +641,8 @@ export const ROUTES = [
     p: "/a/:token",
     roles: PUBLIC,
     h: async ({ req, params, body, correlationId }) => {
-      rateLimit(`onetap:${ip(req)}`, 30, 60000);
+      limitClient(ip(req), "onetap", 30, 60000, 300);
+      rateLimit(`onetap:link:${String(params.token).slice(0, 32)}`, 20, 60000);
       const b = z
         .object({ action: z.enum(["accept", "reject"]), reason: z.string().trim().max(300).optional() })
         .refine((v) => v.action === "accept" || (v.reason || "").length >= 3, {
@@ -641,7 +718,11 @@ export const ROUTES = [
       if (b.action === "submit") return ok(await rescue.submitDonation(ctx, params.id));
       if (b.action === "cancel") return ok(await rescue.cancelDonation(ctx, params.id, b.reason));
       if (b.action === "rematch") return ok(await rescue.runMatching(ctx, params.id, {}));
-      return ok({ donation: await rescue.updateDonationInfo(ctx, params.id, b.patch) });
+      // Same rule as creating a donation: only the caller's own photo upload can be attached.
+      if (b.patch?.photoKey) await ownedUpload(session, b.patch.photoKey, "donation_photo");
+      const donation = await rescue.updateDonationInfo(ctx, params.id, b.patch);
+      if (b.patch?.photoKey) await markAttached(db, b.patch.photoKey);
+      return ok({ donation });
     },
   },
   // ---- allocations
@@ -755,14 +836,15 @@ export const ROUTES = [
     m: "GET",
     p: "/admin/messages",
     roles: ["admin"],
-    h: async ({ query }) =>
+    h: async ({ session, query }) =>
       ok({
         items: await db
           .select()
           .from(s.contactMessages)
           .where(
             and(
-              eq(s.contactMessages.mode, "live"),
+              // The demo admin is a real admin session in demo mode; it must never see live messages.
+              eq(s.contactMessages.mode, session.mode),
               query.handled === "1" ? isNotNull(s.contactMessages.handledAt) : isNull(s.contactMessages.handledAt),
             ),
           )
@@ -774,12 +856,12 @@ export const ROUTES = [
     m: "POST",
     p: "/admin/messages/:id/handled",
     roles: ["admin"],
-    h: async ({ ctx, params }) => {
+    h: async ({ session, ctx, params }) => {
       const id = z.string().uuid().parse(params.id);
       const [row] = await db
         .update(s.contactMessages)
         .set({ handledAt: new Date() })
-        .where(eq(s.contactMessages.id, id))
+        .where(and(eq(s.contactMessages.id, id), eq(s.contactMessages.mode, session.mode)))
         .returning({ id: s.contactMessages.id });
       if (!row) throw notFound("Message");
       await audit(db, ctx, "contact.handled", "contact", id);
@@ -1131,14 +1213,13 @@ export const ROUTES = [
       });
     },
   },
-  // ---- internal (EventBridge scheduled rule -> Lambda -> this endpoint, shared secret)
+  // ---- internal (the jobs runner calls these with the shared secret)
   {
     m: "POST",
     p: "/internal/jobs",
     roles: PUBLIC,
     h: async ({ req, body }) => {
-      const secret = cronSecret();
-      if (!secret || req.headers.get("x-cron-secret") !== secret) throw new AppError("FORBIDDEN", "Forbidden", 403);
+      if (!cronAuthorized(req)) throw new AppError("FORBIDDEN", "Forbidden", 403);
       const mode = z.object({ mode: z.enum(["live", "demo"]).default("live") }).parse(body).mode;
       return ok(
         await runJobs(mode, z.enum(["urgent", "alerts", "maintenance", "all"]).default("all").parse(body.lane)),
@@ -1150,8 +1231,7 @@ export const ROUTES = [
     p: "/internal/sweep",
     roles: PUBLIC,
     h: async ({ req, body }) => {
-      const secret = cronSecret();
-      if (!secret || req.headers.get("x-cron-secret") !== secret) throw new AppError("FORBIDDEN", "Forbidden", 403);
+      if (!cronAuthorized(req)) throw new AppError("FORBIDDEN", "Forbidden", 403);
       const mode = z.object({ mode: z.enum(["live", "demo"]).default("live") }).parse(body).mode;
       return ok(await rescue.sweep(mode));
     },
@@ -1184,23 +1264,18 @@ export async function dispatch(method, segments, req) {
     if (route.demoOnly && !session?.isDemo) throw forbidden("Available in demo mode only");
     if (method !== "GET") {
       const origin = req.headers.get("origin");
-      if (origin && new URL(origin).host !== req.headers.get("host"))
+      if (origin && originHost(origin) !== req.headers.get("host"))
         throw new AppError("CSRF", "Cross-origin request blocked", 403);
       // Browsers send Sec-Fetch-Site on every request; anything but our own pages (or a request
       // typed by the user) is refused, even when Origin is missing.
       const site = req.headers.get("sec-fetch-site");
       if (site && !["same-origin", "none"].includes(site))
         throw new AppError("CSRF", "Cross-site request blocked", 403);
-      rateLimit(`api:${session?.userId || ip(req)}`, 240, 60000);
+      if (session?.userId) rateLimit(`api:${session.userId}`, 240, 60000);
+      else limitClient(ip(req), "api", 240, 60000, 2400);
     }
     let body = {};
-    if (["POST", "PATCH", "PUT"].includes(method) && !path.startsWith("/uploads")) {
-      try {
-        body = await req.json();
-      } catch {
-        body = {};
-      }
-    }
+    if (["POST", "PATCH", "PUT"].includes(method) && !path.startsWith("/uploads")) body = await readJson(req);
     const query = Object.fromEntries(req.nextUrl.searchParams);
     // Reads never change state: expiry and reassignment run only in scripts/jobs.mjs.
     const ctx = session ? sessionCtx(session, correlationId) : null;

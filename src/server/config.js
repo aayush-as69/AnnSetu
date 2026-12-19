@@ -44,17 +44,53 @@ export function validateConfig(env = process.env) {
   return problems;
 }
 
+// A deployment counts as public when APP_URL names a host other than this machine. Local mode
+// (which the demo needs) is still allowed there, but not with the built-in development secrets.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+export function isPublicUrl(env = process.env) {
+  if (!env.APP_URL) return false;
+  try {
+    return !LOCAL_HOSTS.has(new URL(env.APP_URL).hostname);
+  } catch {
+    return false;
+  }
+}
+
+// Problems that stop a local-mode server reachable at a public address from starting.
+export function publicLocalProblems(env = process.env) {
+  if (env.ANNSETU_ENV === "production" || !isPublicUrl(env)) return [];
+  const problems = [];
+  if (!env.TOKEN_SECRET || env.TOKEN_SECRET.length < 32)
+    problems.push("TOKEN_SECRET must be set (>= 32 chars) when APP_URL is a public address");
+  if (!env.INTERNAL_CRON_SECRET || env.INTERNAL_CRON_SECRET.length < 16)
+    problems.push("INTERNAL_CRON_SECRET must be set (>= 16 chars) when APP_URL is a public address");
+  if (env.DEV_RESET_LINKS === "true") problems.push("DEV_RESET_LINKS must not be true on a public address");
+  return problems;
+}
+
+// Advice printed at startup; the server still starts.
+export function deploymentWarnings(env = process.env) {
+  const warnings = [];
+  const hops = Number.parseInt(env.TRUSTED_PROXY_COUNT || "0", 10) || 0;
+  if ((env.ANNSETU_ENV === "production" || isPublicUrl(env)) && hops === 0)
+    warnings.push(
+      "TRUSTED_PROXY_COUNT is 0, so client addresses are unknown and anonymous rate limits fall back to site-wide ceilings. Set it to 1 behind Render, Vercel or a load balancer.",
+    );
+  return warnings;
+}
+
 export function tokenSecret() {
   const s = process.env.TOKEN_SECRET;
   if (s) return s;
   if (isProd()) throw new Error("TOKEN_SECRET is required in production");
+  if (isPublicUrl()) throw new Error("TOKEN_SECRET is required when APP_URL is a public address");
   return DEV_TOKEN_SECRET;
 }
 
 export function cronSecret() {
   const s = process.env.INTERNAL_CRON_SECRET;
   if (s) return s;
-  if (isProd()) return null;
+  if (isProd() || isPublicUrl()) return null;
   return DEV_CRON_SECRET;
 }
 
