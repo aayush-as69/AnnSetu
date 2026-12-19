@@ -7,6 +7,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { costPerKm } from "./config";
+import { istDay, istDayStart } from "./operations";
 
 const RELEASED = ["CANCELLED", "REJECTED", "EXPIRED"];
 const TERMINAL = ["COMPLETED", "FAILED", "CANCELLED", "REJECTED", "EXPIRED"];
@@ -71,9 +72,10 @@ export function computeMetrics({
 
   const km = completed.reduce((t, a) => t + (a.distanceKm || 0), 0);
   const series = [];
+  // Days are IST calendar days, the same calendar the monthly CSR statement uses.
   for (let i = days - 1; i >= 0; i--) {
-    const day = new Date(now.getTime() - i * 86400000).toISOString().slice(0, 10);
-    const onDay = completed.filter((a) => a.completedAt && new Date(a.completedAt).toISOString().slice(0, 10) === day);
+    const day = istDay(new Date(now.getTime() - i * 86400000));
+    const onDay = completed.filter((a) => a.completedAt && istDay(new Date(a.completedAt)) === day);
     series.push({
       day: day.slice(5),
       accepted: onDay.reduce((t, a) => t + (a.acceptedMeals || 0), 0),
@@ -209,10 +211,12 @@ export async function getMetrics(session, { days = 14, now = new Date() } = {}) 
       (select coalesce(json_object_agg(state, n), '{}'::json) from (select state, count(*)::int as n from don group by state) x) as state_counts,
       ${role === "admin" ? sql`(select coalesce(sum(demand_meals), 0) from organizations where mode = ${mode} and kind = 'ngo' and verification = 'verified')` : role === "ngo" ? sql`(select coalesce(sum(demand_meals), 0) from organizations where id = ${orgId}::uuid and kind = 'ngo' and verification = 'verified')` : sql`0`}::int as unfulfilled
   `);
-    const start = new Date(now.getTime() - (days - 1) * 86400000).toISOString().slice(0, 10);
+    // IST calendar days, matching the monthly CSR statement, so a handover at 00:20 IST on the
+    // 1st counts on the 1st in both places.
+    const start = istDayStart(new Date(now.getTime() - (days - 1) * 86400000)).toISOString();
     const { rows: daily } = await tx.execute(sql`
-    select to_char(a.completed_at at time zone 'UTC', 'YYYY-MM-DD') as day, coalesce(sum(a.accepted_meals), 0)::int as accepted, count(*)::int as rescues
-    from allocations a where a.mode = ${mode} and a.state = 'COMPLETED' and a.completed_at >= ${start}::date
+    select to_char(a.completed_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day, coalesce(sum(a.accepted_meals), 0)::int as accepted, count(*)::int as rescues
+    from allocations a where a.mode = ${mode} and a.state = 'COMPLETED' and a.completed_at >= ${start}::timestamptz
       ${own} ${allocFilter}
     group by 1`);
     // Who received the food (for the impact map and "top recipients"), aggregated here so the
@@ -228,7 +232,7 @@ export async function getMetrics(session, { days = 14, now = new Date() } = {}) 
   const byDay = new Map(daily.map((r) => [r.day, r]));
   const series = [];
   for (let i = days - 1; i >= 0; i--) {
-    const day = new Date(now.getTime() - i * 86400000).toISOString().slice(0, 10);
+    const day = istDay(new Date(now.getTime() - i * 86400000));
     series.push({ day: day.slice(5), accepted: byDay.get(day)?.accepted ?? 0, rescues: byDay.get(day)?.rescues ?? 0 });
   }
   const round1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
