@@ -313,3 +313,83 @@ describe("CSR statements", () => {
     expect(closed.status).toBe(200);
   });
 });
+
+describe("registration probing", () => {
+  const emails = [];
+  const cleanup = async () => {
+    if (!emails.length) return;
+    const ids = (
+      await db
+        .select({ id: s.users.id })
+        .from(s.users)
+        .where(and(eq(s.users.mode, "live"), inArray(s.users.email, emails)))
+    ).map((r) => r.id);
+    if (ids.length) {
+      await db.delete(s.sessions).where(inArray(s.sessions.userId, ids));
+      await db.delete(s.volunteers).where(inArray(s.volunteers.userId, ids));
+      await db.delete(s.users).where(inArray(s.users.id, ids));
+    }
+  };
+  const reg = (email, ip = "203.0.113.9") => {
+    emails.push(email);
+    return call("POST", "auth/register", {
+      headers: { "x-forwarded-for": ip },
+      body: { role: "volunteer", name: "Probe Tester", email, password: "a-long-password-1" },
+    });
+  };
+  afterAll(cleanup);
+
+  it("stops a client that keeps hitting emails that already have accounts", async () => {
+    vi.stubEnv("TRUSTED_PROXY_COUNT", "1");
+    try {
+      const taken = `probe-taken-${Date.now()}@example.org`;
+      expect((await reg(taken)).status).toBe(200);
+      for (let i = 0; i < 5; i++) expect((await reg(taken)).status).toBe(409);
+      // The sixth probe is refused before the lookup, even for a fresh address.
+      expect((await reg(`fresh-${Date.now()}@example.org`)).status).toBe(429);
+      // Another client is unaffected.
+      expect((await reg(`other-${Date.now()}@example.org`, "198.51.100.4")).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+      await cleanup();
+    }
+  });
+
+  it("caps registrations per client across different emails", async () => {
+    vi.stubEnv("TRUSTED_PROXY_COUNT", "1");
+    try {
+      const stamp = Date.now();
+      const codes = [];
+      for (let i = 0; i < 11; i++) codes.push((await reg(`cap-${stamp}-${i}@example.org`, "192.0.2.77")).status);
+      expect(codes.slice(0, 10).every((c) => c === 200)).toBe(true);
+      expect(codes[10]).toBe(429);
+    } finally {
+      vi.unstubAllEnvs();
+      await cleanup();
+    }
+  });
+});
+
+describe("receipt numbers", () => {
+  it("are unique within a mode", async () => {
+    const w = await mkWorld({ demandA: 0, demandB: 0 });
+    const d = await R.createDonation(donorCtx(w.donor), goodDonation({ mealsTotal: 50 }));
+    const row = (receiptNo) => ({
+      mode: MODE,
+      donationId: d.id,
+      recipientOrgId: w.A.id,
+      meals: 2,
+      state: "COMPLETED",
+      receiptNo,
+      correlationId: "receipt-unique",
+    });
+    await db.insert(s.allocations).values([row("AS-DUP-1"), row(null), row(null)]);
+    await expect(db.insert(s.allocations).values(row("AS-DUP-1"))).rejects.toThrow();
+  });
+
+  it("use ten characters of the allocation id", () => {
+    expect(R.receiptNumber("0f3a9c12-7b44-4d2e-9a10-55aa66bb77cc", new Date("2026-12-19T10:00:00Z"))).toBe(
+      "AS-20261219-0F3A9C127B",
+    );
+  });
+});
