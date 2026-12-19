@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app_db
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway credentials for the CI service container only.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/app_db
+      ANNSETU_ENV: local
+      DEMO_ENABLED: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - name: Apply migrations
+        run: npm run db:migrate
+      - run: npm run build
+      - name: Full test suite (starts the built app on :3100)
+        run: npm run test:full
+      - name: Install Chromium for the browser check
+        run: npx playwright install --with-deps chromium
+      - name: Browser check (overflow, axe, jargon) on :3200
+        run: npm run test:ui
