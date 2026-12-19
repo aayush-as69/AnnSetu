@@ -421,9 +421,21 @@ export const ROUTES = [
     roles: PUBLIC,
     h: async ({ req, body }) => {
       const input = Register.parse(body);
+      const client = ip(req);
       // Without a trusted proxy every client shares one address key, so also key by email.
-      rateLimit(`reg:${ip(req)}:${input.email.toLowerCase()}`, 6, 600000);
-      const u = await auth.registerAccount(input, "live");
+      rateLimit(`reg:${client}:${input.email.toLowerCase()}`, 6, 600000);
+      // Cap attempts per client across all emails, and stop a client that keeps hitting
+      // addresses that already have accounts: that pattern is someone mapping who uses AnnSetu.
+      limitClient(client, "regclient", 10, 3600000, 200);
+      const takenKey = `regtaken:${client && client !== "direct" ? client : "site"}`;
+      assertNotLocked(takenKey, client && client !== "direct" ? 5 : 50, 3600000);
+      let u;
+      try {
+        u = await auth.registerAccount(input, "live");
+      } catch (e) {
+        if (e?.code === "EMAIL_TAKEN") recordFailure(takenKey);
+        throw e;
+      }
       const sess = await auth.createSession(u.id, "live");
       return withCookie(ok({ ok: true, role: u.role }), sess.token, sess.maxAge, req);
     },
