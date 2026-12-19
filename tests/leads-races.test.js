@@ -1,6 +1,6 @@
+// Quick-report races: two admins converting the same report leave one draft, and an invitation
+// code claims the converted donor exactly once without approving it.
 import { eq } from "drizzle-orm";
-// Quick reports without an account: validation, honeypot, rate limits, and the admin queue
-// that converts a report into a pending donor and a draft donation, or dismisses it.
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { db } from "@/db";
 import * as s from "@/db/schema";

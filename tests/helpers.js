@@ -9,6 +9,7 @@ const mins = (n) => new Date(Date.now() + n * 60000);
 export async function cleanTest() {
   await db.delete(s.idempotencyKeys).where(like(s.idempotencyKeys.scope, `${MODE}:%`));
   for (const t of [
+    s.contactMessages,
     s.leads,
     s.uploads,
     s.outbox,

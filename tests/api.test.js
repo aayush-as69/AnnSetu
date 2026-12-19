@@ -444,6 +444,11 @@ describe("fail-fast configuration (no server needed)", () => {
       expect(() => register()).not.toThrow();
       process.env.ANNSETU_ENV = "local";
       process.env.TOKEN_SECRET = "";
+      // Local mode on a public address must not fall back to the development secrets...
+      expect(() => register()).toThrow("exit 1");
+      expect(err.mock.calls.at(-1)[0]).toMatch(/public local-mode[\s\S]*TOKEN_SECRET/);
+      // ...but on this machine it may.
+      process.env.APP_URL = "http://localhost:3000";
       expect(() => register()).not.toThrow();
     } finally {
       process.env = saved;

@@ -2,7 +2,6 @@ node_modules
 .next
 .data
 .git
-tests/e2e
 docs
 
 .env

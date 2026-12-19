@@ -1,5 +1,6 @@
-// Monthly CSR statement: the organisation's name (BUG-12), verified meals per kitchen,
-// recipients and handover dates, and the once-a-month email job.
+// Scheduling regressions: a statement email retried after a transient failure, an NGO closed
+// between two service windows, overnight windows kept apart across midnight, and live dispatch
+// requiring approval of the exact policy.
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
