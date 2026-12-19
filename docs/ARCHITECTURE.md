@@ -1,0 +1,86 @@
+# Architecture
+
+## Overview
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[Next.js UI<br/>React + TanStack Query + Leaflet]
+  end
+  subgraph App[Next.js server]
+    API[REST router + Zod validation + RBAC]
+    SVC[Rescue service<br/>transactions, state machine]
+    ENG[Pure engine<br/>screening, matching, planning]
+    SSE[SSE stream]
+  end
+  PG[(PostgreSQL<br/>Drizzle)]
+  FS[(Private evidence<br/>local FS)]
+  UI -->|JSON, cookie session| API --> SVC --> ENG
+  SVC --> PG
+  API --> FS
+  UI <-- SSE --- SSE --> PG
+```
+
+### Planned AWS mapping (IaC authored, not deployed)
+
+```mermaid
+flowchart LR
+  U[Users] --> APIGW[API Gateway HTTP API<br/>throttling]
+  APIGW --> APP[App container<br/>App Runner / ECS]
+  APP --> RDS[(Data store<br/>PostgreSQL)]
+  APP --> S3[(S3 private evidence)]
+  W[jobs worker every 60 s<br/>scripts/jobs.mjs] -->|x-cron-secret| APP
+  APP & L --> CW[CloudWatch logs + alarms]
+```
+
+## Layers
+
+- `src/lib/engine/` — **pure, deterministic** logic shared by server and browser: `policy.js` (screening), `matching.js` (constraints → weighted scoring → planning, volunteer ranking), `statemachine.js` (transition tables, donation-state derivation), `geo.js` (distance, ETA, IST hours).
+- `src/server/rescue.js` — orchestration. Every inventory move happens in a DB transaction with row locks (`SELECT … FOR UPDATE`) **and** conditional updates (`UPDATE … WHERE meals_available >= n`), backed by `CHECK` constraints (`meals_available >= 0`, `demand_meals >= 0`, `capacity_remaining >= 0`).
+- `src/server/core.js` — audit, validated transitions, verification tokens, idempotency, policy/flags.
+- `src/server/routes.js` — the whole REST API: roles per route, Zod schemas, CSRF origin check, rate limits, idempotency keys.
+- `src/server/queries.js` — read side with ownership and **location redaction**.
+- `src/server/analytics.js` — metrics computed from records (pure `computeMetrics`).
+- `src/server/demo.js`, `scenario.js` — isolated demo seed and the scripted rescue.
+
+## State machine
+
+Allocation (one pickup → one recipient): `RESERVED → VOLUNTEER_ASSIGNED → PICKUP_CONFIRMED → IN_TRANSIT → HANDOVER_PENDING → DELIVERED → COMPLETED`, with `REASSIGNING`, `REJECTED`, `CANCELLED`, `EXPIRED`, `FAILED`, `DISPUTED`.
+Donation: `DRAFT → SUBMITTED → SCREENING → ELIGIBLE/ON_HOLD/REJECTED → MATCHING → RESERVED/PARTIALLY_ALLOCATED → …` then derived from its allocations (`deriveDonationState`) to `COMPLETED`, etc.
+Every transition writes `state_transitions` (actor, actor type, timestamp, from, to, reason, evidence, correlation ID). Invalid transitions throw `INVALID_TRANSITION` (409).
+
+## Inventory invariant
+
+`meals_total = meals_available + Σ meals(allocations not CANCELLED/REJECTED/EXPIRED) + meals_written_off`. Pickup shortfalls and cancelled disputes are *written off*, never silently returned. `/admin/system` shows live inconsistency count (expected 0) and tests assert the invariant after every scenario.
+
+## Concurrency design
+
+| Risk | Guard |
+|---|---|
+| Same donation matched twice concurrently | donation row `FOR UPDATE`; conditional decrement |
+| Two donations oversubscribing one recipient | recipient rows locked in id order; conditional `demand >= n AND capacity >= n` |
+| Two volunteers claim one task | volunteer lock then allocation lock; conditional `volunteer_id IS NULL AND state IN (…)` |
+| One volunteer, two missions | count of active missions checked under volunteer row lock |
+| Code replay / brute force | attempt counter committed outside the business transaction; single-use consumption inside it |
+| Duplicate release | conditional state update in `releaseAllocation` |
+
+## Matching engine
+
+1. **Hard constraints** (any failure excludes, with reasons): verified, outstanding demand, remaining capacity, dietary compatibility, hot-food and sealed-packaging acceptance, service radius, arrival before declared last consumption, pickup window, hours since preparation at arrival, recipient open at arrival (IST, overnight ranges supported), and at least one verified, free, in-range volunteer.
+2. **Weighted score** (admin-configurable, normalised): demand fit 0.30, distance 0.22, time margin 0.18, reliability 0.15, capacity fit 0.10, need 0.05.
+3. **Planning**: greedy in rank order, capped by availability, demand, capacity; shares larger than the biggest vehicle are split into several allocations (multiple volunteers).
+4. Each allocation stores its explanation lines, score parts, weights and policy version.
+
+Distances are **estimates**: haversine × 1.35 circuity at 22 km/h. “Routing unavailable” applies a ×1.3 time buffer and flags results as degraded. No routing API is called.
+
+## Data model (PostgreSQL, `src/db/schema.js`)
+
+`organizations`, `users`, `sessions`, `password_resets`, `volunteers`, `donations`, `allocations`, `state_transitions`, `verification_tokens`, `audit_logs`, `idempotency_keys`, `notifications`, `settings`. Every operational table has `mode` (`live` | `demo` | `test`); every query filters by the session's mode.
+
+
+## Realtime
+
+`GET /api/stream` (Server-Sent Events) polls the latest transition ID every 3 s per connection and emits `change`; clients invalidate their TanStack Query cache. Map data also auto-refreshes every 15 s and shows its age.
+
+
+The AWS deployment design (SAM template, Lambda, EventBridge, Step Functions, Cognito, DynamoDB) lives on the `parked/aws` branch.
