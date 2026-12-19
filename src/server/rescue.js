@@ -334,12 +334,13 @@ export async function previewMatching(ctx, donationId) {
   const flags = await getFlags(ctx.mode);
   const { orgs, vols, busy } = await loadMatchContext(db, ctx.mode);
   const volunteers = withBusy(vols, busy, policy);
-  const { ranked, excluded } = rankRecipients(d, orgs, {
+  const { ranked: rankedAll, excluded } = rankRecipients(d, orgs, {
     now: now(),
     policy,
     degraded: flags.routingDegraded,
     volunteers,
   });
+  const ranked = await withWindowRoom(db, ctx.mode, rankedAll, excluded);
   const maxVehicle = ranked.length
     ? Math.max(
         ...volunteers
@@ -358,6 +359,49 @@ export async function previewMatching(ctx, donationId) {
     plan: plan.map((p) => ({ orgId: p.orgId, name: p.name, meals: p.meals, part: p.part, parts: p.parts })),
     unallocated,
   };
+}
+
+// Meals each window key has already taken: anything reserved or delivered against it, minus
+// allocations that were released. Delivered food counts what the recipient accepted.
+async function windowUse(exec, mode, keys) {
+  if (!keys.length) return new Map();
+  const list = sql.join(
+    keys.map((k) => sql`${k}`),
+    sql`, `,
+  );
+  const { rows } = await exec.execute(sql`
+    select explanation->'facts'->>'windowKey' as key,
+      coalesce(sum(case when state in ('COMPLETED','DELIVERED') then coalesce(accepted_meals, meals) else meals end), 0)::int as n
+    from allocations
+    where mode = ${mode} and explanation->'facts'->>'windowKey' in (${list})
+      and state not in ('FAILED','REJECTED','EXPIRED','CANCELLED')
+    group by 1`);
+  return new Map(rows.map((r) => [r.key, Number(r.n)]));
+}
+
+async function withWindowRoom(exec, mode, ranked, excluded) {
+  const keys = ranked.flatMap((r) => (r.facts.windows || []).map((w) => w.key));
+  const used = await windowUse(exec, mode, keys);
+  const out = [];
+  for (const r of ranked) {
+    if (!r.facts.windows) {
+      out.push(r);
+      continue;
+    }
+    const windows = r.facts.windows.map((w) => ({ ...w, remaining: Math.max(0, w.meals - (used.get(w.key) || 0)) }));
+    const room = windows.reduce((n, w) => n + w.remaining, 0);
+    if (room <= 0) {
+      const open = windows.map((w) => `${w.start}-${w.end}`).join(", ");
+      excluded.push({
+        orgId: r.orgId,
+        name: r.name,
+        reasons: [`Service window ${open} IST is already fully booked; remaining demand is for a later window`],
+      });
+      continue;
+    }
+    out.push({ ...r, quantity: Math.min(r.quantity, room), facts: { ...r.facts, windows } });
+  }
+  return out;
 }
 
 // Reserves inventory only. Volunteers are assigned after the recipient accepts (recipientDecision),
@@ -405,12 +449,16 @@ export async function runMatching(ctx, donationId, opts = {}) {
     }
     const { orgs, vols, busy } = await loadMatchContext(tx, ctx.mode);
     const volunteers = withBusy(vols, busy, policy);
-    const { ranked, excluded } = rankRecipients(d, orgs, {
+    const { ranked: rankedAll, excluded } = rankRecipients(d, orgs, {
       now: now(),
       policy,
       degraded: flags.routingDegraded,
       volunteers,
     });
+    // A recipient's open service window may already be fully booked while it still shows demand
+    // for a later window. Plan only against what each open window can still take, so the food
+    // goes to the next recipient instead of being planned for a window that is full.
+    const ranked = await withWindowRoom(tx, ctx.mode, rankedAll, excluded);
     const maxVehicle = Math.max(
       0,
       ...volunteers.filter((v) => v.verification === "verified" && v.available && !v.busy).map((v) => v.capacityMeals),

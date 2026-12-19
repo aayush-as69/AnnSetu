@@ -20,6 +20,11 @@ export function openFor(org, arrival, key) {
   if (!org.serviceWindows) return !key && isOpenAt(org.openFrom, org.openTo, arrival);
   return slotsAt(org, arrival).some((w) => !key || w.key === key);
 }
+// Every service window, so a split service reads "09:00-16:00, 18:00-22:00" in explanations.
+const hoursLabel = (org) =>
+  org.serviceWindows?.length
+    ? [...new Set(org.serviceWindows.map((w) => `${w.start}-${w.end}`))].join(", ")
+    : `${org.openFrom}-${org.openTo}`;
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const r1 = (x) => Math.round(x * 10) / 10;
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -89,8 +94,7 @@ export function evaluateRecipient(donation, org, ctx) {
         );
     }
     if (org.serviceWindows) facts.windows = slotsAt(org, arrival);
-    if (!openFor(org, arrival))
-      reasons.push(`Recipient is closed at estimated arrival (hours ${org.openFrom}-${org.openTo} IST)`);
+    if (!openFor(org, arrival)) reasons.push(`Recipient is closed at estimated arrival (hours ${hoursLabel(org)} IST)`);
   }
 
   // Delivery feasibility: at least one verified, free volunteer must be able to reach pickup.
@@ -181,7 +185,7 @@ export function planAllocation(available, ranked, { maxVehicle = Infinity } = {}
       remaining,
       r.org.demandMeals,
       r.org.capacityRemaining,
-      r.facts?.windows?.reduce((n, w) => n + w.meals, 0) ?? Infinity,
+      r.facts?.windows?.reduce((n, w) => n + (w.remaining ?? w.meals), 0) ?? Infinity,
     );
     if (qty <= 0) continue;
     const cap = Number.isFinite(maxVehicle) && maxVehicle > 0 ? maxVehicle : qty;
