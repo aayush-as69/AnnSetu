@@ -60,7 +60,10 @@ export const weekdayBit = (now) => 1 << (new Date(now.getTime() + IST_OFFSET_MS)
 // For every NGO with at least one active recurring need: today's demand is the sum of needs
 // scheduled for today minus meals already in flight to it, the service windows preserve gaps in
 // today's windows, and the planned figure is written to demand_log so the forecast learns from
-// it. On a day with no scheduled need the demand is 0. NGOs without recurring needs are untouched.
+// it. On a day with no scheduled need the demand is 0. An NGO whose last need was deleted or
+// paused (it still has service windows from an earlier reset) goes back to no demand, so food is
+// not sent against a request that no longer exists. NGOs that never used recurring needs keep
+// the demand they set by hand.
 // Runs inside resetDailyCapacity after recomputeCapacity, which has already locked the NGO rows.
 export async function applyRecurringNeeds(exec, mode, now = new Date()) {
   const day = istDay(now);
@@ -72,7 +75,7 @@ export async function applyRecurringNeeds(exec, mode, now = new Date()) {
     sql`, `,
   );
   await exec.execute(
-    sql`update organizations o set service_windows=null where mode=${mode} and service_windows is not null and not exists(select 1 from ngo_recurring_needs n where n.org_id=o.id and n.mode=o.mode and n.active)`,
+    sql`update organizations o set service_windows=null, demand_meals=0 where mode=${mode} and service_windows is not null and not exists(select 1 from ngo_recurring_needs n where n.org_id=o.id and n.mode=o.mode and n.active)`,
   );
   const res = await exec.execute(sql`
     with planned as (

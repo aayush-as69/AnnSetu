@@ -1,9 +1,10 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { ngoRecurringNeeds as rn } from "@/db/schema";
+import { ngoRecurringNeeds as rn, organizations } from "@/db/schema";
 import { notFound } from "./errors";
 import { audit } from "./core";
+import { istDay, weekdayBit } from "./operations";
 
 // Standing NGO demand ("80 meals Mon–Sat, open 19:00–22:00"). The nightly capacity reset in
 // operations.applyRecurringNeeds turns today's active rows into demand_meals and demand_log.
@@ -58,23 +59,73 @@ export async function createNeed(ctx, s, input) {
   return shape(row);
 }
 
+// A deleted or paused need stops attracting food straight away instead of at the next nightly
+// reset: its window leaves the NGO's service windows, and the meals it still had open today come
+// off today's demand. With no active need left, the NGO is back to no standing demand.
+async function withdrawNeed(tx, mode, orgId, need, now = new Date()) {
+  const [org] = await tx
+    .select({ serviceWindows: organizations.serviceWindows })
+    .from(organizations)
+    .where(and(eq(organizations.id, orgId), eq(organizations.mode, mode)))
+    .for("update");
+  // Nothing to undo until a reset has turned the needs into windows and demand.
+  if (!org?.serviceWindows) return;
+  const active = await tx
+    .select()
+    .from(rn)
+    .where(and(eq(rn.mode, mode), eq(rn.orgId, orgId), eq(rn.active, true)))
+    .orderBy(asc(rn.windowStart), asc(rn.id));
+  if (!active.length) {
+    await tx
+      .update(organizations)
+      .set({ serviceWindows: null, demandMeals: 0 })
+      .where(and(eq(organizations.id, orgId), eq(organizations.mode, mode)));
+    return;
+  }
+  const windows = active.map((r) => {
+    const w = shape(r);
+    return { id: r.id, start: w.windowStart, end: w.windowEnd, meals: r.meals, weekdays: r.weekdays };
+  });
+  let open = 0;
+  if (org.serviceWindows.some((w) => w.id === need.id) && need.weekdays & weekdayBit(now)) {
+    const key = `${need.id}@${istDay(now)}`;
+    const used = await tx.execute(
+      sql`select coalesce(sum(case when state in ('COMPLETED','DELIVERED') then coalesce(accepted_meals, meals) else meals end), 0)::int as n
+          from allocations where mode = ${mode} and recipient_org_id = ${orgId}
+            and explanation->'facts'->>'windowKey' = ${key} and state not in ('FAILED','REJECTED','EXPIRED','CANCELLED')`,
+    );
+    open = Math.max(0, need.meals - Number(used.rows[0].n));
+  }
+  await tx
+    .update(organizations)
+    .set({ serviceWindows: windows, demandMeals: sql`greatest(0, ${organizations.demandMeals} - ${open})` })
+    .where(and(eq(organizations.id, orgId), eq(organizations.mode, mode)));
+}
+
 export async function updateNeed(ctx, s, id, input) {
   const v = RecurringNeed.partial().parse(input);
-  const [row] = await db
-    .update(rn)
-    .set({ ...v, updatedAt: new Date() })
-    .where(own(s, id))
-    .returning();
-  if (!row) throw notFound("Recurring need");
-  await audit(db, ctx, "recurring_need.updated", "organization", s.orgId, { needId: id, ...v });
-  return shape(row);
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select().from(rn).where(own(s, id)).for("update");
+    if (!before) throw notFound("Recurring need");
+    const [row] = await tx
+      .update(rn)
+      .set({ ...v, updatedAt: new Date() })
+      .where(own(s, id))
+      .returning();
+    if (before.active && v.active === false) await withdrawNeed(tx, s.mode, s.orgId, before);
+    await audit(tx, ctx, "recurring_need.updated", "organization", s.orgId, { needId: id, ...v });
+    return shape(row);
+  });
 }
 
 export async function deleteNeed(ctx, s, id) {
-  const [row] = await db.delete(rn).where(own(s, id)).returning({ id: rn.id });
-  if (!row) throw notFound("Recurring need");
-  await audit(db, ctx, "recurring_need.deleted", "organization", s.orgId, { needId: id });
-  return { ok: true };
+  return db.transaction(async (tx) => {
+    const [row] = await tx.delete(rn).where(own(s, id)).returning();
+    if (!row) throw notFound("Recurring need");
+    if (row.active) await withdrawNeed(tx, s.mode, s.orgId, row);
+    await audit(tx, ctx, "recurring_need.deleted", "organization", s.orgId, { needId: id });
+    return { ok: true };
+  });
 }
 
 const json = (x, status = 200) => Response.json(x, { status });
