@@ -6,6 +6,17 @@ import { coarsen, roadKm, travelMinutes } from "@/lib/engine/geo";
 import { forbidden, notFound } from "./errors";
 import { getPolicy, getFlags } from "./core";
 import { adapters, validateConfig } from "./config";
+import { weekdayBit } from "./operations";
+
+// Opening hours for the map: every service window scheduled today (IST), in order, so a split
+// service such as "09:00-16:00, 18:00-22:00" shows both. NGOs without standing requests keep
+// their single opening range.
+export function hoursToday(o, now = new Date()) {
+  if (!o.serviceWindows?.length) return `${o.openFrom}-${o.openTo}`;
+  const bit = weekdayBit(now);
+  const today = [...new Set(o.serviceWindows.filter((w) => w.weekdays & bit).map((w) => `${w.start}-${w.end}`))];
+  return today.length ? today.join(", ") : "Closed today";
+}
 
 const TERMINAL = ["COMPLETED", "FAILED", "CANCELLED", "REJECTED", "EXPIRED"];
 const pub = (o, precise) =>
@@ -405,7 +416,7 @@ export async function mapData(session) {
         demand: o.demandMeals,
         capacity: o.capacityRemaining,
         unfulfilled: o.demandMeals > 0,
-        hours: `${o.openFrom}-${o.openTo}`,
+        hours: hoursToday(o),
       });
   }
   let opaque = 0;
