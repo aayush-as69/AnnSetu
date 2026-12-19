@@ -1,0 +1,55 @@
+// Approximate centroids of Delhi NCR localities used for onboarding and geographic search.
+// These are coarse area centres, not street addresses.
+export const NCR_AREAS = [
+  { name: "Knowledge Park III, Greater Noida", city: "Greater Noida", lat: 28.469, lng: 77.509 },
+  { name: "Pari Chowk, Greater Noida", city: "Greater Noida", lat: 28.464, lng: 77.517 },
+  { name: "Alpha I, Greater Noida", city: "Greater Noida", lat: 28.478, lng: 77.515 },
+  { name: "Alpha II, Greater Noida", city: "Greater Noida", lat: 28.473, lng: 77.502 },
+  { name: "Delta I, Greater Noida", city: "Greater Noida", lat: 28.488, lng: 77.498 },
+  { name: "Surajpur, Greater Noida", city: "Greater Noida", lat: 28.495, lng: 77.542 },
+  { name: "Omicron I, Greater Noida", city: "Greater Noida", lat: 28.44, lng: 77.53 },
+  { name: "Ecotech III, Greater Noida", city: "Greater Noida", lat: 28.51, lng: 77.5 },
+  { name: "Sector 18, Noida", city: "Noida", lat: 28.57, lng: 77.3219 },
+  { name: "Sector 62, Noida", city: "Noida", lat: 28.627, lng: 77.3649 },
+  { name: "Sector 50, Noida", city: "Noida", lat: 28.57, lng: 77.36 },
+  { name: "Sector 15, Noida", city: "Noida", lat: 28.585, lng: 77.31 },
+  { name: "Indirapuram, Ghaziabad", city: "Ghaziabad", lat: 28.6459, lng: 77.3689 },
+  { name: "Vaishali, Ghaziabad", city: "Ghaziabad", lat: 28.645, lng: 77.34 },
+  { name: "Kaushambi, Ghaziabad", city: "Ghaziabad", lat: 28.6492, lng: 77.3238 },
+  { name: "Karol Bagh, Delhi", city: "Delhi", lat: 28.6519, lng: 77.1909 },
+  { name: "Sarai Kale Khan, Delhi", city: "Delhi", lat: 28.588, lng: 77.258 },
+  { name: "Connaught Place, Delhi", city: "Delhi", lat: 28.6315, lng: 77.2167 },
+];
+
+export const DONOR_TYPES = [
+  ["wedding_venue", "Wedding venue"],
+  ["restaurant", "Restaurant"],
+  ["hotel", "Hotel"],
+  ["catering", "Catering service"],
+  ["corporate_cafeteria", "Corporate cafeteria"],
+  ["college_event", "College event"],
+  ["individual", "Individual donor"],
+];
+
+export const STATE_LABEL = {
+  DRAFT: "Draft",
+  SUBMITTED: "Submitted",
+  SCREENING: "Screening",
+  ELIGIBLE: "Eligible",
+  MATCHING: "Matching",
+  RESERVED: "Reserved",
+  VOLUNTEER_ASSIGNED: "Volunteer assigned",
+  PICKUP_CONFIRMED: "Pickup confirmed",
+  IN_TRANSIT: "In transit",
+  HANDOVER_PENDING: "Handover pending",
+  DELIVERED: "Delivered",
+  COMPLETED: "Completed",
+  ON_HOLD: "On hold",
+  PARTIALLY_ALLOCATED: "Partially allocated",
+  REASSIGNING: "Reassigning",
+  EXPIRED: "Expired",
+  REJECTED: "Rejected",
+  CANCELLED: "Cancelled",
+  DISPUTED: "Disputed",
+  FAILED: "Failed",
+};
