@@ -75,7 +75,7 @@ export function useAction() {
   const [fieldErrors, setFieldErrors] = useState({});
   const intents = useRef(null);
   const run = useCallback(
-    async (path, body, { method = "POST", success, quiet, idem } = {}) => {
+    async (path, body, { method = "POST", success, quiet, idem, invalidate } = {}) => {
       intents.current ??= createIntentStore();
       const key = idem || intents.current.keyFor(method, path, body);
       setBusy(true);
@@ -90,7 +90,13 @@ export function useAction() {
         intents.current.settle(method, path, body);
         setFieldErrors({});
         if (success && !quiet) toast(success, "ok");
-        await qc.invalidateQueries();
+        // Callers that know what an action changes pass `invalidate` (query-path prefixes) so only
+        // those lists refetch; otherwise every query on screen refreshes, which is always correct.
+        if (invalidate?.length)
+          await qc.invalidateQueries({
+            predicate: (q) => invalidate.some((p) => String(q.queryKey[0] ?? "").startsWith(p)),
+          });
+        else await qc.invalidateQueries();
         return out;
       } catch (e) {
         if (!isRetryable(e)) intents.current.settle(method, path, body);

@@ -301,7 +301,7 @@ export default function AppShell({ session, children }) {
                     !(await ask({
                       title: "Reset the guided scenario?",
                       description:
-                        "The wedding rescue starts again from the beginning. Other demo visitors stay signed in.",
+                        "The demo is shared: this restarts the wedding rescue from the beginning for every visitor. Other demo visitors stay signed in.",
                       reasons: [],
                       allowOther: false,
                       confirmLabel: "Reset scenario",

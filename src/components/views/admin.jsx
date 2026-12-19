@@ -650,7 +650,11 @@ export function AdminSystem() {
                 />
               </Field>
             ))}
-            <div className="sm:col-span-3 lg:col-span-6">
+            <div className="space-y-3 sm:col-span-3 lg:col-span-6">
+              <Notice tone="warn">
+                Saving new weights changes the policy&apos;s fingerprint. In production, live dispatch pauses until
+                SAFETY_POLICY_SHA256 and the approval are updated for the new policy.
+              </Notice>
               <Btn type="submit" disabled={busy}>
                 Save weights
               </Btn>
@@ -765,7 +769,9 @@ export function AdminLeads() {
                         key={stage}
                         size="sm"
                         disabled={busy}
-                        onClick={() => run("/admin/leads/" + l.id + "/contact", { stage })}
+                        onClick={() =>
+                          run("/admin/leads/" + l.id + "/contact", { stage }, { invalidate: ["/admin/leads"] })
+                        }
                       >
                         {
                           {
@@ -798,7 +804,13 @@ export function AdminLeads() {
                         size="sm"
                         variant="ghost"
                         disabled={busy}
-                        onClick={() => run(`/admin/leads/${l.id}/dismiss`, {}, { success: "Report dismissed" })}
+                        onClick={() =>
+                          run(
+                            `/admin/leads/${l.id}/dismiss`,
+                            {},
+                            { success: "Report dismissed", invalidate: ["/admin/leads"] },
+                          )
+                        }
                       >
                         Dismiss
                       </Btn>
@@ -813,7 +825,11 @@ export function AdminLeads() {
                         size="sm"
                         disabled={busy}
                         onClick={async () => {
-                          const res = await run("/admin/leads/" + l.id + "/invite", {});
+                          const res = await run(
+                            "/admin/leads/" + l.id + "/invite",
+                            {},
+                            { invalidate: ["/admin/leads"] },
+                          );
                           setInvite(res?.code ? { id: l.id, code: res.code } : null);
                         }}
                       >
@@ -897,7 +913,13 @@ export function AdminMessages() {
                   size="sm"
                   variant="ghost"
                   disabled={busy}
-                  onClick={() => run(`/admin/messages/${m.id}/handled`, {}, { success: "Marked as handled" })}
+                  onClick={() =>
+                    run(
+                      `/admin/messages/${m.id}/handled`,
+                      {},
+                      { success: "Marked as handled", invalidate: ["/admin/messages"] },
+                    )
+                  }
                 >
                   Mark as handled
                 </Btn>
