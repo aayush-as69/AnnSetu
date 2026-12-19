@@ -107,15 +107,19 @@ export const sessions = pgTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
-export const passwordResets = pgTable("password_resets", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  tokenHash: text("token_hash").notNull(),
-  expiresAt: ts("expires_at").notNull(),
-  usedAt: ts("used_at"),
-});
+export const passwordResets = pgTable(
+  "password_resets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+  },
+  (t) => [index("pwreset_token_idx").on(t.tokenHash), index("pwreset_user_idx").on(t.userId)],
+);
 
 export const volunteers = pgTable(
   "volunteers",
@@ -200,6 +204,8 @@ export const donations = pgTable(
   },
   (t) => [
     index("don_mode_state_idx").on(t.mode, t.state),
+    index("don_donor_idx").on(t.mode, t.donorOrgId),
+    index("don_photo_idx").on(t.photoKey),
     check("don_available_nonneg", sql`${t.mealsAvailable} >= 0`),
     check("don_available_le_total", sql`${t.mealsAvailable} <= ${t.mealsTotal}`),
   ],
@@ -249,6 +255,7 @@ export const allocations = pgTable(
     index("alloc_mode_state_idx").on(t.mode, t.state),
     index("alloc_donation_idx").on(t.donationId),
     index("alloc_volunteer_idx").on(t.volunteerId),
+    index("alloc_recipient_idx").on(t.recipientOrgId),
     check("alloc_meals_pos", sql`${t.meals} > 0`),
   ],
 );
@@ -271,7 +278,12 @@ export const stateTransitions = pgTable(
     correlationId: text("correlation_id").notNull(),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
-  (t) => [index("trans_entity_idx").on(t.entityType, t.entityId), index("trans_don_idx").on(t.donationId)],
+  (t) => [
+    index("trans_entity_idx").on(t.entityType, t.entityId),
+    index("trans_don_idx").on(t.donationId),
+    // Handover photo access checks and the orphan sweep look transitions up by evidence key.
+    index("trans_evidence_key_idx").on(sql`(${t.evidence}->>'evidenceKey')`),
+  ],
 );
 
 export const verificationTokens = pgTable(
