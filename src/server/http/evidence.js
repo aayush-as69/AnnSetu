@@ -18,7 +18,7 @@ export const evidenceRoutes = [
       rateLimit(`ai:${session.userId}`, 20, 600000);
       const b = z.object({ text: z.string().min(3).max(800) }).parse(body);
       return ok({
-        ...(await extractDonation(b.text)),
+        ...(await extractDonation(b.text, session.mode)),
         note: "Pre-fills the form only. You must review every field; AI output never approves food safety or changes inventory.",
       });
     },

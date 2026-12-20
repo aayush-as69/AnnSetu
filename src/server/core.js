@@ -1,3 +1,4 @@
+import { queueTransition } from "./aws";
 import crypto from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -66,6 +67,7 @@ export async function recordTransition(
     evidence: redact(evidence),
     correlationId: ctx.correlationId,
   });
+  await queueTransition(exec, ctx, { entityType, entityId, donationId, from, to, correlationId: ctx.correlationId });
   // Realtime: delivered by Postgres on commit only. The parties are read in the same statement.
   const did = donationId ?? (entityType === "donation" ? entityId : null);
   await exec.execute(sql`select pg_notify('annsetu_changes', json_build_object(
@@ -78,6 +80,11 @@ export async function recordTransition(
 }
 
 export async function notify(exec, ctx, { orgId = null, volunteerId = null, role = null, message }) {
+  // A shared topic must never carry private notification text or one-tap links.
+  if (ctx.mode === "live" && process.env.NOTIFY_DRIVER === "sns" && process.env.SNS_TOPIC_ARN)
+    await exec
+      .insert(s.outbox)
+      .values({ mode: "live", kind: "aws.sns", payload: { role, correlationId: ctx.correlationId } });
   await exec.insert(s.notifications).values({ mode: ctx.mode, orgId, volunteerId, role, message, channel: "in_app" });
   await exec.execute(sql`select pg_notify('annsetu_changes', json_build_object('mode', ${ctx.mode}::text, 'entity', 'notification', 'role', ${role}::text,
     'orgIds', json_build_array(${orgId}::text) , 'volunteerIds', json_build_array(${volunteerId}::text))::text)`);

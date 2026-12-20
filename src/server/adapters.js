@@ -98,7 +98,29 @@ export function extractWithRules(text) {
   return out;
 }
 
-// Rule-based pre-fill only (English and Hindi). The Bedrock variant lives on the parked/aws branch.
-export async function extractDonation(text) {
+export async function extractDonation(text, mode) {
+  if (mode === "live" && process.env.AI_DRIVER === "bedrock" && process.env.BEDROCK_MODEL_ID) {
+    try {
+      const { BedrockRuntimeClient, ConverseCommand } = await import("@aws-sdk/client-bedrock-runtime");
+      const res = await new BedrockRuntimeClient({ maxAttempts: 1 }).send(
+        new ConverseCommand({
+          modelId: process.env.BEDROCK_MODEL_ID,
+          system: [
+            {
+              text: "Extract surplus-food donation fields from the user's Hindi/English text. Reply with ONLY compact JSON using keys: mealsTotal(int), dietary(veg|nonveg|jain|mixed), storage(hot_held|ambient|refrigerated), packaging(sealed|covered_containers|open), tempC(number), hoursSincePrep(number), allergens(string[]), title(string). Omit unknown keys. Never infer safety.",
+            },
+          ],
+          messages: [{ role: "user", content: [{ text }] }],
+          inferenceConfig: { maxTokens: 300, temperature: 0 },
+        }),
+        { abortSignal: AbortSignal.timeout(8000) },
+      );
+      const raw = res.output?.message?.content?.[0]?.text || "{}";
+      const parsed = ExtractedSchema.safeParse(JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)));
+      if (parsed.success && Object.keys(parsed.data).length) return { source: "bedrock", fields: parsed.data };
+    } catch {
+      /* fall through to rules */
+    }
+  }
   return { source: "rules", fields: ExtractedSchema.parse(extractWithRules(text)) };
 }

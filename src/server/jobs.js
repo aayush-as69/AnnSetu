@@ -1,6 +1,7 @@
 // Everything that runs on a schedule, in order, for one mode. Called by scripts/jobs.mjs in
 // development and by POST /api/internal/jobs (shared secret) in production, so the standalone
 // image needs no build tools to run its jobs.
+import { flushAws } from "./aws";
 import { sweep } from "./rescue";
 import { monthly, resetDailyCapacity } from "./operations";
 import { flushAlerts, emailSender } from "./messaging";
@@ -50,6 +51,7 @@ async function runFor(mode, lane) {
     await run("sweep", () => sweep(mode));
   }
   async function alerts() {
+    if (mode === "live") await run("aws", () => flushAws());
     if (mode === "live") await run("alerts", () => flushAlerts({ mode }));
   }
   async function maintenance() {

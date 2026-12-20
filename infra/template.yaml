@@ -1,0 +1,183 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  AnnSetu AWS infrastructure (AWS SAM). STATUS: authored but NOT deployed and NOT validated with
+  `sam validate` in this repository. The Next.js app runs as a container (see Dockerfile) behind the
+  HTTP API below. Cognito and DynamoDB are provisioned for the planned migration; the running
+  application currently uses its own scrypt sessions and PostgreSQL (see docs/ARCHITECTURE.md).
+
+Parameters:
+  AppUrl:
+    Type: String
+    AllowedPattern: "^https://[A-Za-z0-9.-]+(:[0-9]+)?$"
+    Description: Public HTTPS URL of the running AnnSetu container (for example App Runner or ECS)
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email for the alarm topic
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 30
+    MemorySize: 256
+    Tracing: Active
+
+Resources:
+  RescueBus:
+    Type: AWS::Events::EventBus
+    Properties: { Name: !Sub "${AWS::StackName}-rescues" }
+  # ---- Authentication (planned runtime integration) ----
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: annsetu-users
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+      MfaConfiguration: OPTIONAL
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      Policies:
+        PasswordPolicy: { MinimumLength: 10, RequireLowercase: true, RequireNumbers: true }
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { UserPoolId: !Ref UserPool, GroupName: admin }
+
+  # ---- Private evidence storage (used when STORAGE_DRIVER=s3) ----
+  EvidenceBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }]
+      LifecycleConfiguration:
+        Rules: [{ Id: expire-evidence, Status: Enabled, ExpirationInDays: 180 }]
+  EvidenceBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref EvidenceBucket
+      PolicyDocument:
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt EvidenceBucket.Arn, !Sub "${EvidenceBucket.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  # ---- Operational data table (planned adapter; key design in docs/ARCHITECTURE.md) ----
+  OperationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: gsi1pk, AttributeType: S }
+        - { AttributeName: gsi1sk, AttributeType: S }
+      KeySchema: [{ AttributeName: pk, KeyType: HASH }, { AttributeName: sk, KeyType: RANGE }]
+      GlobalSecondaryIndexes:
+        - IndexName: gsi1
+          KeySchema: [{ AttributeName: gsi1pk, KeyType: HASH }, { AttributeName: gsi1sk, KeyType: RANGE }]
+          Projection: { ProjectionType: ALL }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+
+  # ---- Notifications (used when NOTIFY_DRIVER=sns) ----
+  NotificationTopic:
+    Type: AWS::SNS::Topic
+    Properties: { KmsMasterKeyId: alias/aws/sns }
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+  AlarmSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties: { TopicArn: !Ref AlarmTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+
+  # ---- Scheduled sweep: EventBridge -> Lambda -> app endpoint ----
+  CronSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString: { PasswordLength: 40, ExcludePunctuation: true }
+  SweepFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: sweep.handler
+      Environment:
+        Variables: { APP_URL: !Ref AppUrl, CRON_SECRET_ARN: !Ref CronSecret }
+      Policies:
+        - Statement:
+            - { Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref CronSecret }
+      Events:
+        EveryMinute:
+          Type: Schedule
+          Properties: { Schedule: "rate(1 minute)", Description: "Expire reservations, retry assignment and matching" }
+  SweepLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${SweepFunction}", RetentionInDays: 30 }
+  SweepErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref SweepFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Ref AlarmTopic]
+
+  # ---- Step Functions: watches an acceptance window, then triggers the (idempotent) sweep ----
+  RescueWatchMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Definition:
+        Comment: "Illustrative: after a reservation, wait for the acceptance window then run the sweep."
+        StartAt: WaitAcceptanceWindow
+        States:
+          WaitAcceptanceWindow: { Type: Wait, Seconds: 1800, Next: Sweep }
+          Sweep:
+            Type: Task
+            Resource: !GetAtt SweepFunction.Arn
+            Retry: [{ ErrorEquals: ["States.ALL"], IntervalSeconds: 5, MaxAttempts: 3, BackoffRate: 2 }]
+            End: true
+      Policies:
+        - LambdaInvokePolicy: { FunctionName: !Ref SweepFunction }
+
+  # ---- Public edge: HTTP API proxying to the app, with throttling ----
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings: { ThrottlingBurstLimit: 100, ThrottlingRateLimit: 50 }
+      DefinitionBody:
+        openapi: "3.0.1"
+        info: { title: annsetu, version: "1" }
+        paths:
+          /{proxy+}:
+            x-amazon-apigateway-any-method:
+              x-amazon-apigateway-integration:
+                type: http_proxy
+                httpMethod: ANY
+                uri: !Sub "${AppUrl}/{proxy}"
+                payloadFormatVersion: "1.0"
+
+Outputs:
+  RescueEventBus: { Value: !Ref RescueBus }
+  RescueWorkflowArn: { Value: !Ref RescueWatchMachine }
+  ApiEndpoint: { Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com" }
+  UserPoolId: { Value: !Ref UserPool }
+  EvidenceBucketName: { Value: !Ref EvidenceBucket }
+  NotificationTopicArn: { Value: !Ref NotificationTopic }

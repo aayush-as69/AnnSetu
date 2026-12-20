@@ -16,10 +16,18 @@ it("parses a Hindi meal count from a dictated transcript", () => {
     storage: "hot_held",
   });
 });
-it("ships rule-based intake only: no AWS or Google Routes code on main", async () => {
+it("keeps rules as default and isolates optional AWS providers", async () => {
   const fs = await import("node:fs");
   const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-  expect(Object.keys(pkg.dependencies).filter((d) => d.startsWith("@aws-sdk/"))).toEqual(["@aws-sdk/client-s3"]);
+  expect(Object.keys(pkg.dependencies).filter((d) => d.startsWith("@aws-sdk/"))).toEqual(
+    expect.arrayContaining([
+      "@aws-sdk/client-s3",
+      "@aws-sdk/client-sfn",
+      "@aws-sdk/client-sns",
+      "@aws-sdk/client-bedrock-runtime",
+      "@aws-sdk/client-eventbridge",
+    ]),
+  );
   const { extractDonation } = await import("@/server/adapters");
   expect((await extractDonation("40 veg meals, hot")).source).toBe("rules");
   const src = ["src/server/extensions.js", "src/server/integrations.js", "src/components/Tools.jsx"]
