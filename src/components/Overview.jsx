@@ -1,22 +1,20 @@
 "use client";
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
   Plus,
-  History,
-  PieChart,
   MapPinned,
   Utensils,
   Clock3,
   HandHeart,
   Store,
-  ChartNoAxesCombined,
   Bike,
   ChevronRight,
   Soup,
-  FileText,
   CircleCheck,
+  Circle,
+  X,
   MapPin,
   HeartHandshake,
   TrendingUp,
@@ -62,18 +60,144 @@ const PRIMARY = {
 export function Cover({ role, title, sub }) {
   const [href, label, Icon] = PRIMARY[role];
   return (
-    <div className="meal-banner" data-role={role}>
-      <PageHeader
-        title={title}
-        sub={sub}
-        actions={
-          <Btn as={Link} href={href}>
-            <Icon size={17} aria-hidden="true" />
-            <T>{label}</T>
-          </Btn>
-        }
-      />
-    </div>
+    <>
+      <div className="meal-banner" data-role={role}>
+        <PageHeader
+          title={title}
+          sub={sub}
+          actions={
+            <Btn as={Link} href={href}>
+              <Icon size={17} aria-hidden="true" />
+              <T>{label}</T>
+            </Btn>
+          }
+        />
+      </div>
+      <FirstSteps role={role} />
+    </>
+  );
+}
+
+// Three things to try first on each role's dashboard, so someone new (or a judge in the demo)
+// can find the main journey without a walkthrough. Ticks and dismissal are remembered per browser.
+const FIRST_STEPS = {
+  donor: [
+    ["/donor/new", "Offer surplus food", "Fill in what, how much, and when it can be collected."],
+    ["/donor/active", "Follow it to a shelter", "See which shelters accept it and who picks it up."],
+    ["/donor/impact", "See your impact", "Verified meals, receipts and your monthly CSR statement."],
+  ],
+  ngo: [
+    ["/ngo/demand", "Tell us what you need", "Today's meals needed and your serving hours."],
+    ["/ngo/review", "Accept or decline food", "Check each offer before a volunteer is sent."],
+    ["/ngo/confirm", "Confirm the delivery", "Use the handover code when food arrives."],
+  ],
+  volunteer: [
+    ["/volunteer", "Set your vehicle and go online", "Your capacity decides which pickups you're offered."],
+    ["/volunteer/nearby", "Take a nearby pickup", "Shelters have already accepted this food."],
+    ["/volunteer/mission", "Verify pickup and delivery", "Codes at both ends prove the food arrived."],
+  ],
+  admin: [
+    ["/admin/map", "Watch live operations", "Every donation, shelter and volunteer on one map."],
+    ["/admin/verification", "Approve new partners", "Check documents before anyone can donate or receive."],
+    ["/admin/safety", "Clear safety holds", "Food that failed a check waits here for a decision."],
+  ],
+};
+// Remembered per browser; the server render shows nothing, so hydration never mismatches.
+const stepListeners = new Set();
+const readSteps = (key) => {
+  try {
+    return window.localStorage.getItem(key) || "";
+  } catch {
+    return "";
+  }
+};
+const writeSteps = (key, value) => {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+  stepListeners.forEach((fn) => fn());
+};
+const subscribeSteps = (fn) => {
+  stepListeners.add(fn);
+  return () => stepListeners.delete(fn);
+};
+const HIDDEN = JSON.stringify({ done: [], hidden: true });
+
+export function FirstSteps({ role }) {
+  const steps = FIRST_STEPS[role];
+  const { data: prof } = useProfile();
+  const key = `annsetu.firstSteps.${role}`;
+  const raw = useSyncExternalStore(
+    subscribeSteps,
+    () => readSteps(key),
+    () => HIDDEN,
+  );
+  const state = useMemo(() => {
+    try {
+      return { done: [], hidden: false, ...JSON.parse(raw || "{}") };
+    } catch {
+      return { done: [], hidden: false };
+    }
+  }, [raw]);
+  if (!steps || state.hidden) return null;
+  const save = (next) => writeSteps(key, next);
+  const doneCount = steps.filter(([href]) => state.done.includes(href)).length;
+  return (
+    <section className="first-steps" aria-labelledby={`first-steps-${role}`}>
+      <div className="first-steps-head">
+        <div>
+          <h2 id={`first-steps-${role}`}>
+            <T>Start here</T>
+          </h2>
+          <p>
+            {doneCount}/{steps.length} <T>done</T>
+            {prof?.user?.isDemo && (
+              <>
+                {" · "}
+                <Link href="/rescue-demo">
+                  <T>or watch a whole rescue in the guided scenario</T>
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
+        <button type="button" className="first-steps-close" onClick={() => save({ ...state, hidden: true })}>
+          <X size={16} aria-hidden="true" />
+          <span className="sr-only">
+            <T>Hide these tips</T>
+          </span>
+        </button>
+      </div>
+      <ol>
+        {steps.map(([href, title, hint], i) => {
+          const done = state.done.includes(href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                data-done={done || undefined}
+                onClick={() => done || save({ ...state, done: [...state.done, href] })}
+              >
+                {done ? <CircleCheck size={20} aria-hidden="true" /> : <Circle size={20} aria-hidden="true" />}
+                <span>
+                  <b>
+                    {i + 1}. <T>{title}</T>
+                  </b>
+                  <small>
+                    <T>{hint}</T>
+                  </small>
+                </span>
+                {done && (
+                  <span className="sr-only">
+                    <T>Done</T>
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 function DeliveryMap({ places }) {

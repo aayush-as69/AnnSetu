@@ -181,8 +181,11 @@ export function AllocationDemo() {
                     <p className="flex items-center gap-2 font-extrabold text-forest">
                       <CheckCircle2 size={18} aria-hidden="true" /> {r.name}
                     </p>
-                    <span className="tabular rounded bg-forest-100 px-2 py-0.5 text-sm font-bold text-forest">
-                      score {r.score}
+                    <span
+                      className="tabular rounded bg-forest-100 px-2 py-0.5 text-sm font-bold text-forest"
+                      title={`Ranking score ${r.score}: need, distance, time left and capacity combined`}
+                    >
+                      {Math.round(r.score * 100)}% match
                     </span>
                   </div>
                   <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[15px]">

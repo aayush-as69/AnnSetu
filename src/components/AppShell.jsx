@@ -209,7 +209,7 @@ export default function AppShell({ session, children }) {
     <div className="workspace min-h-screen lg:grid lg:grid-cols-[244px_minmax(0,1fr)]">
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 w-[244px] overflow-y-auto transition-transform lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 w-[244px] overflow-y-auto transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
         aria-label="Sidebar"
@@ -272,7 +272,12 @@ export default function AppShell({ session, children }) {
             <span className="hidden sm:inline">
               /{" "}
               {(() => {
-                const hit = items.find(([url]) => url === path);
+                // Exact match first, then the deepest section the page sits under (/donor/new/<id>).
+                const hit =
+                  items.find(([url]) => url === path) ||
+                  items
+                    .filter(([url]) => url.split("/").length > 2 && path.startsWith(`${url}/`))
+                    .sort((x, y) => y[0].length - x[0].length)[0];
                 return hit ? navLabel(t, session.role, hit[0], hit[1]) : "Workspace";
               })()}
             </span>

@@ -1100,3 +1100,82 @@ body:has(.workspace) .locale-btn {
   text-underline-offset: 2px;
   color: var(--color-forest);
 }
+
+/* "Start here" steps on each role's dashboard */
+.first-steps {
+  margin: 18px 0 24px;
+  border: 1px solid var(--color-ivory-300);
+  border-radius: 16px;
+  background: #fff;
+  padding: 18px 20px;
+}
+.first-steps-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.first-steps h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+.first-steps-head p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--color-charcoal-70);
+}
+.first-steps-head a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.first-steps-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--color-charcoal-70);
+}
+.first-steps-close:hover,
+.first-steps-close:focus-visible {
+  background: var(--color-ivory);
+}
+.first-steps ol {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.first-steps li a {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  height: 100%;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--color-ivory);
+  color: var(--color-charcoal);
+}
+.first-steps li a:hover,
+.first-steps li a:focus-visible {
+  outline: 2px solid var(--color-forest-700);
+  outline-offset: 1px;
+}
+.first-steps li a > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--color-charcoal-70);
+}
+.first-steps li a[data-done] > svg {
+  color: var(--color-forest-700);
+}
+.first-steps li b {
+  display: block;
+  font-size: 15px;
+}
+.first-steps li small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-charcoal-70);
+}
