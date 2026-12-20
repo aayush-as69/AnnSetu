@@ -15,9 +15,9 @@
   --color-terracotta: #c65d38;
   --color-terracotta-700: #9f4423;
   --color-terracotta-100: #f7e1d8;
-  --color-marigold: #e8a43c;
-  --color-marigold-700: #8a5a0a;
-  --color-marigold-100: #fbecce;
+  --color-marigold: #FC8019;
+  --color-marigold-700: #B54708;
+  --color-marigold-100: #FFF0E5;
   --color-charcoal: #202824;
   --color-charcoal-70: #4a534e;
   --font-sans: var(--font-manrope, "Manrope"), "Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system,
@@ -116,18 +116,18 @@ dd {
   transform: translateY(1px);
 }
 .btn-primary {
-  background: var(--color-forest);
+  background: var(--color-marigold);
   color: #fff;
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-forest-700);
+  background: #E56A0A;
 }
 .btn-accent {
   background: var(--color-marigold);
   color: var(--color-forest-900);
 }
 .btn-accent:hover:not(:disabled) {
-  background: #d9932a;
+  background: #E56A0A;
 }
 .btn-ghost {
   background: #fff;
@@ -231,7 +231,7 @@ dd {
 }
 .stat-tile[data-tone="warn"] {
   border-left-color: var(--color-marigold);
-  background: #fffaf0;
+  background: #FFF8F2;
 }
 .stat-tile[data-tone="bad"] {
   border-left-color: var(--color-terracotta);

@@ -7,7 +7,7 @@ export const TOKENS = {
   charcoal: "#202824",
   "charcoal-70": "#4a534e",
   "terracotta-700": "#9f4423",
-  "marigold-700": "#8a5a0a",
+  "marigold-700": "#B54708",
   "ivory-300": "#e6e0cf",
 };
 

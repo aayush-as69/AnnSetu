@@ -1,7 +1,7 @@
 :root {
-  --hot: #c7350b;
-  --spice: #fa5422;
-  --peach: #fff0e9;
+  --hot: #FC8019;
+  --spice: #FC8019;
+  --peach: #FFF0E5;
   --ink: #24232b;
   --edge: #e9e7e5;
   --color-ivory: #fffcfa;
@@ -37,7 +37,7 @@ main :is(h1, h2, h3).text-forest,
   stroke: white;
 }
 .meal-brand > svg circle {
-  fill: #ffe797;
+  fill: var(--color-marigold);
 }
 .meal-brand > span > span:first-child {
   font-size: 23px;
@@ -65,11 +65,11 @@ main :is(h1, h2, h3).text-forest,
 .demo-cover .btn-accent {
   background: var(--hot);
   color: #fff;
-  box-shadow: 0 3px 9px #c7350b1c;
+  box-shadow: 0 3px 9px #FC80191c;
 }
 .btn-primary:hover:not(:disabled),
 .demo-cover .btn-accent:hover:not(:disabled) {
-  background: #a62b09;
+  background: #D85D00;
 }
 .btn-ghost {
   border-color: #dddade;
@@ -79,7 +79,7 @@ main :is(h1, h2, h3).text-forest,
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(110deg, #b82d08, #f55119 62%, #ff7733);
+  background: linear-gradient(110deg, #E96B10, #FC8019 62%, #FF963D);
   color: white;
 }
 .market-photo {
@@ -277,13 +277,13 @@ main :is(h1, h2, h3).text-forest,
 .workspace > aside nav a[aria-current],
 .bottom-tabs a[aria-current] {
   background: var(--peach);
-  color: #b32f0b;
+  color: #B54708;
   font-weight: 800;
 }
 .workspace > aside nav a:hover,
 .demo-choice:hover,
 .workspace tbody tr:hover {
-  background: #fff6ef;
+  background: #FFF7F1;
 }
 .workspace .sheet,
 .card,
@@ -294,7 +294,7 @@ main :is(h1, h2, h3).text-forest,
 }
 .workspace .stat-tile {
   border-left-width: 1px;
-  border-top: 3px solid #ff8456;
+  border-top: 3px solid #FC8019;
 }
 .workspace .stat-tile[data-tone="ok"] {
   border-top-color: #24815c;
@@ -327,10 +327,10 @@ main :is(h1, h2, h3).text-forest,
 .meal-banner,
 .demo-cover {
   background:
-    linear-gradient(90deg, #fff0e4 0%, #fff0e4 54%, #fff0e400 81%),
+    linear-gradient(90deg, var(--peach) 0%, var(--peach) 54%, var(--peach)00 81%),
     var(--scene) right center/48% auto no-repeat,
-    #fff0e4;
-  border: 1px solid #f6e1cf;
+    var(--peach);
+  border: 1px solid #FFD2B3;
   border-radius: 21px;
   padding: 28px;
   margin-bottom: 20px;
@@ -480,7 +480,7 @@ main :is(h1, h2, h3).text-forest,
   .demo-cover {
     padding: 19px;
     background-size: auto, cover;
-    background-image: linear-gradient(90deg, #fff0e4 0%, #fff0e4 52%, #fff0e4ce 70%, transparent), var(--scene);
+    background-image: linear-gradient(90deg, var(--peach) 0%, var(--peach) 52%, var(--peach)ce 70%, transparent), var(--scene);
   }
   .meal-banner .page-title,
   .demo-cover p,
