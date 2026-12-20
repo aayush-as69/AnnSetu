@@ -17,6 +17,6 @@ AnnSetu is a hackathon-stage prototype. These are the limits we know about.
 - Uploads are not scanned for malware.
 - The privacy policy and terms (DPDP Act) have not had a legal review.
 - Speech input and QR scanning depend on the browser and device, and have not been tested on a wide range of hardware.
-- The AWS stack in [`infra/`](../infra/README.md) is deployed, but the live app uses only its API Gateway and S3 so far. EventBridge, Step Functions, SNS, Cognito and DynamoDB are provisioned but not wired in, and Bedrock is designed only.
+- The AWS stack in [`infra/`](../infra/README.md) is deployed, but the live app uses only S3 from it so far. API Gateway proxies to the app but its host is not yet accepted by the origin check, and EventBridge, Step Functions, SNS, Cognito and DynamoDB are provisioned but not wired in, and Bedrock is designed only.
 
 See [configuration](CONFIGURATION.md) for how each optional provider behaves, and [release checks](RELEASE.md) before any live launch.

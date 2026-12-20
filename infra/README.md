@@ -1,6 +1,6 @@
 # Optional AWS providers
 
-Optional AWS adapters and an AWS SAM template for running AnnSetu on serverless AWS services. The template is deployed as the CloudFormation stack `annsetu` in ap-south-1 (15 resources), and live traffic goes through its API Gateway. The app-side adapters are off by default, and Bedrock is not enabled. The app, its PostgreSQL database, authentication, alert channels, billing and evidence storage work without it. Amazon S3 evidence storage is configured separately and is in use today (see [configuration](../docs/CONFIGURATION.md)).
+Optional AWS adapters and an AWS SAM template for running AnnSetu on serverless AWS services. The template is deployed as the CloudFormation stack `annsetu` in ap-south-1 (15 resources). The app still runs on Render; its API Gateway proxies there, but the app does not yet accept that host for sign-in and actions. The app-side adapters are off by default, and Bedrock is not enabled. The app, its PostgreSQL database, authentication, alert channels, billing and evidence storage work without it. Amazon S3 evidence storage is configured separately and is in use today (see [configuration](../docs/CONFIGURATION.md)).
 
 ## Configuration
 
