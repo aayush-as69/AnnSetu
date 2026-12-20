@@ -525,3 +525,14 @@ export const contactMessages = pgTable(
   },
   (t) => [index("contact_messages_queue_idx").on(t.mode, t.createdAt)],
 );
+
+// Shared across application processes. Only keyed digests are stored.
+export const throttleBuckets = pgTable(
+  "throttle_buckets",
+  {
+    bucket: text("bucket").primaryKey(),
+    hits: ts("hits").array().notNull(),
+    expires: ts("expires").notNull(),
+  },
+  (t) => [index("throttle_expiry_idx").on(t.expires)],
+);

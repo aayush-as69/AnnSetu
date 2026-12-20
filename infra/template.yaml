@@ -1,10 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  AnnSetu AWS infrastructure (AWS SAM). STATUS: authored but NOT deployed and NOT validated with
-  `sam validate` in this repository. The Next.js app runs as a container (see Dockerfile) behind the
-  HTTP API below. Cognito and DynamoDB are provisioned for the planned migration; the running
-  application currently uses its own scrypt sessions and PostgreSQL (see docs/ARCHITECTURE.md).
+  AnnSetu HTTP gateway, reservation watches, delivery scheduler and private evidence storage.
+  The application uses PostgreSQL and scrypt sessions. Cognito and DynamoDB are reserved for migration.
 
 Parameters:
   AppUrl:
@@ -121,6 +119,11 @@ Resources:
         - Statement:
             - { Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref CronSecret }
       Events:
+        DeliverOutbox:
+          Type: Schedule
+          Properties:
+            Schedule: "rate(1 minute)"
+            Input: '{"task":"aws"}'
         EveryMinute:
           Type: Schedule
           Properties: { Schedule: "rate(1 minute)", Description: "Expire reservations, retry assignment and matching" }
@@ -145,7 +148,7 @@ Resources:
     Type: AWS::Serverless::StateMachine
     Properties:
       Definition:
-        Comment: "Illustrative: after a reservation, wait for the acceptance window then run the sweep."
+        Comment: "After a reservation, wait for the acceptance window then run the sweep."
         StartAt: WaitAcceptanceWindow
         States:
           WaitAcceptanceWindow: { Type: Wait, Seconds: 1800, Next: Sweep }
@@ -156,6 +159,39 @@ Resources:
             End: true
       Policies:
         - LambdaInvokePolicy: { FunctionName: !Ref SweepFunction }
+
+  ReservationTargetRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: WatchReservation
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref RescueWatchMachine
+  ReservationRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: !Ref RescueBus
+      EventPattern:
+        source: [annsetu.rescue]
+        detail-type: ["Rescue transition"]
+        detail:
+          entityType: [allocation]
+          to: [RESERVED]
+          watch: [true]
+      Targets:
+        - Id: WatchReservation
+          Arn: !Ref RescueWatchMachine
+          RoleArn: !GetAtt ReservationTargetRole.Arn
 
   # ---- Public edge: HTTP API proxying to the app, with throttling ----
   HttpApi:

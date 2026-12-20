@@ -64,6 +64,13 @@
       "when": 1797704299183,
       "tag": "0008_receipt_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797787026548,
+      "tag": "0009_shared_throttle",
+      "breakpoints": true
     }
   ]
 }

@@ -105,7 +105,24 @@ export const adapters = () => ({
   alerts: [process.env.WHATSAPP_TOKEN ? "whatsapp" : null, process.env.SMTP_HOST ? "email" : null, "in-app"]
     .filter(Boolean)
     .join(" -> "),
-  intake: "rules",
+  intake: process.env.AI_DRIVER === "bedrock" && process.env.BEDROCK_MODEL_ID ? "bedrock" : "rules",
   auth: "local-scrypt-sessions",
   database: "PostgreSQL via Drizzle",
 });
+
+export function integrationProblems(env) {
+  const problems = [];
+  if (env.API_GATEWAY_ORIGIN) {
+    try {
+      const u = new URL(env.API_GATEWAY_ORIGIN);
+      if (u.protocol !== "https:" || u.origin !== env.API_GATEWAY_ORIGIN) throw Error();
+    } catch {
+      problems.push("API_GATEWAY_ORIGIN must be an exact HTTPS origin without a trailing slash");
+    }
+  }
+  if (env.ANNSETU_WORKFLOW_DRIVER === "eventbridge" && !env.ANNSETU_EVENT_BUS)
+    problems.push("EventBridge requires ANNSETU_EVENT_BUS");
+  if (env.AI_DRIVER === "bedrock" && !env.BEDROCK_MODEL_ID) problems.push("Bedrock requires BEDROCK_MODEL_ID");
+  if (env.NOTIFY_DRIVER === "sns" && !env.SNS_TOPIC_ARN) problems.push("SNS requires SNS_TOPIC_ARN");
+  return problems;
+}

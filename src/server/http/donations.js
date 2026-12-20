@@ -44,7 +44,7 @@ export const donationRoutes = [
     roles: ["donor"],
     idem: true,
     h: async ({ body, ctx, session }) => {
-      rateLimit(`don:${ctx.actor.id}`, 30, 600000);
+      await rateLimit(`don:${ctx.actor.id}`, 30, 600000);
       const b = CreateDonation.parse(body);
       const { submit, ...input } = b;
       Object.assign(

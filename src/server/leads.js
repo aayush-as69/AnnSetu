@@ -42,8 +42,8 @@ export async function createLead({ mode, ip, input }) {
     // Looks accepted to a bot, stores nothing.
     return { ok: true, id: null };
   }
-  limitClient(ip, "lead:ip", 5, 3600000, 100);
-  rateLimit(`lead:phone:${phone}`, 3, 3600000);
+  await limitClient(ip, "lead:ip", 5, 3600000, 100);
+  await rateLimit(`lead:phone:${phone}`, 3, 3600000);
   const [row] = await db
     .insert(s.leads)
     .values({

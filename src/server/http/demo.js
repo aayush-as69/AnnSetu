@@ -15,7 +15,7 @@ export const publicMapRoutes = [
     roles: PUBLIC,
     h: async ({ req }) => {
       if (!demoEnabled()) throw notFound("Demo");
-      limitClient(ip(req), "map", 60, 60000, 600);
+      await limitClient(ip(req), "map", 60, 60000, 600);
       await demo.ensureDemo("demo"); // the public map always shows the shared world
       const data = await q.mapData({ mode: "demo", role: "admin" });
       const coarse = (x) => (Number.isFinite(x) ? Number(x.toFixed(2)) : null);
@@ -49,11 +49,11 @@ export const demoRoutes = [
     roles: PUBLIC,
     h: async ({ req, body, session }) => {
       if (!demoEnabled()) throw new AppError("DEMO_DISABLED", "Demo mode is disabled in this deployment", 403);
-      limitClient(ip(req), "demo", 30, 60000, 300);
+      await limitClient(ip(req), "demo", 30, 60000, 300);
       const b = z.object({ role: z.enum(["donor", "ngo", "volunteer", "admin"]) }).parse(body);
       const world = session?.isDemo ? session.mode : undefined;
       // A new private world is seeded for each new visitor; cap how often one client can do that.
-      if (!world) limitClient(ip(req), "demoworld", 10, 3600000, 600);
+      if (!world) await limitClient(ip(req), "demoworld", 10, 3600000, 600);
       const r = await demo.enterDemo(b.role, { world });
       return withCookie(ok({ ok: true, role: b.role }), r.token, 4 * 3600, req);
     },
@@ -65,7 +65,7 @@ export const demoRoutes = [
     h: async ({ req, session }) => {
       if (!demoEnabled()) throw new AppError("DEMO_DISABLED", "Demo mode is disabled in this deployment", 403);
       if (!session?.isDemo) throw forbidden("Demo reset is only available from a demo session");
-      rateLimit(`demoreset:${session.userId}`, 6, 60000);
+      await rateLimit(`demoreset:${session.userId}`, 6, 60000);
       // Resets only the guided scenario, in the caller's world; their session stays valid.
       return ok({ ok: true, ...(await demo.resetDemo(session.mode)) });
     },
@@ -84,7 +84,7 @@ export const demoRoutes = [
     demoOnly: true,
     h: async ({ body, session }) => {
       const b = z.object({ action: z.string().min(2).max(40) }).parse(body);
-      rateLimit(`scn:${session.userId}`, 60, 60000);
+      await rateLimit(`scn:${session.userId}`, 60, 60000);
       return ok({
         ok: true,
         ...(await runScenarioAction(b.action, session.mode)),

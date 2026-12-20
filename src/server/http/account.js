@@ -160,17 +160,17 @@ export const authRoutes = [
       const input = Register.parse(body);
       const client = ip(req);
       // Without a trusted proxy every client shares one address key, so also key by email.
-      rateLimit(`reg:${client}:${input.email.toLowerCase()}`, 6, 600000);
+      await rateLimit(`reg:${client}:${input.email.toLowerCase()}`, 6, 600000);
       // Cap attempts per client across all emails, and stop a client that keeps hitting
       // addresses that already have accounts: that pattern is someone mapping who uses AnnSetu.
-      limitClient(client, "regclient", 10, 3600000, 200);
+      await limitClient(client, "regclient", 10, 3600000, 200);
       const takenKey = `regtaken:${client && client !== "direct" ? client : "site"}`;
-      assertNotLocked(takenKey, client && client !== "direct" ? 5 : 50, 3600000);
+      await assertNotLocked(takenKey, client && client !== "direct" ? 5 : 50, 3600000);
       let u;
       try {
         u = await auth.registerAccount(input, "live");
       } catch (e) {
-        if (e?.code === "EMAIL_TAKEN") recordFailure(takenKey);
+        if (e?.code === "EMAIL_TAKEN") await recordFailure(takenKey, client && client !== "direct" ? 5 : 50, 3600000);
         throw e;
       }
       const sess = await auth.createSession(u.id, "live");
@@ -184,16 +184,16 @@ export const authRoutes = [
     h: async ({ req, body }) => {
       const b = z.object({ email: z.string().email(), password: z.string().min(1).max(128) }).parse(body);
       const email = b.email.trim().toLowerCase();
-      rateLimit(`login:${ip(req)}:${email}`, 8, 300000);
-      assertNotLocked(`loginfail:${email}`, 10, 15 * 60000);
+      await rateLimit(`login:${ip(req)}:${email}`, 8, 300000);
+      await assertNotLocked(`loginfail:${email}`, 10, 15 * 60000);
       let u;
       try {
         u = await auth.authenticate(b.email, b.password, "live");
       } catch (e) {
-        if (e?.code === "BAD_CREDENTIALS") recordFailure(`loginfail:${email}`);
+        if (e?.code === "BAD_CREDENTIALS") await recordFailure(`loginfail:${email}`);
         throw e;
       }
-      clearFailures(`loginfail:${email}`);
+      await clearFailures(`loginfail:${email}`);
       const sess = await auth.createSession(u.id, "live");
       return withCookie(ok({ ok: true, role: u.role }), sess.token, sess.maxAge, req);
     },
@@ -231,7 +231,7 @@ export const authRoutes = [
     roles: PUBLIC,
     h: async ({ req, body }) => {
       const b = z.object({ email: z.string().email() }).parse(body);
-      rateLimit(`forgot:${ip(req)}:${b.email.toLowerCase()}`, 5, 600000);
+      await rateLimit(`forgot:${ip(req)}:${b.email.toLowerCase()}`, 5, 600000);
       const token = await auth.createPasswordReset(b.email, "live");
       // The link goes by email only. Showing it on screen is a developer convenience that needs
       // DEV_RESET_LINKS=true outside production and a request to localhost, so a public
@@ -268,9 +268,9 @@ export const authRoutes = [
     p: "/auth/reset",
     roles: PUBLIC,
     h: async ({ req, body }) => {
-      limitClient(ip(req), "reset", 8, 600000, 100);
+      await limitClient(ip(req), "reset", 8, 600000, 100);
       const b = z.object({ token: z.string().min(10).max(100), password: z.string().min(10).max(128) }).parse(body);
-      rateLimit(`reset:token:${b.token.slice(0, 24)}`, 5, 600000);
+      await rateLimit(`reset:token:${b.token.slice(0, 24)}`, 5, 600000);
       await auth.consumePasswordReset(b.token, b.password);
       return ok({ ok: true });
     },
@@ -288,7 +288,7 @@ export const authRoutes = [
           message: z.string().min(10).max(2000),
         })
         .parse(body);
-      rateLimit(`contact:${ip(req)}:${b.email.toLowerCase()}`, 5, 600000);
+      await rateLimit(`contact:${ip(req)}:${b.email.toLowerCase()}`, 5, 600000);
       const [row] = await db
         .insert(s.contactMessages)
         .values({ mode: "live", name: b.name, email: b.email, kind: b.kind || null, message: b.message })

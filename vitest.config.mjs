@@ -11,6 +11,7 @@ export default defineConfig({
     fileParallelism: false,
     coverage: {
       provider: "v8",
+      thresholds: { branches: 53 },
       include: ["src/**/*.{js,jsx}"],
       reporter: ["text-summary", "json-summary"],
       reportsDirectory: "coverage",

@@ -17,7 +17,7 @@ import { insightRoutes, reportRoutes } from "./http/insights";
 import { adminRoutes } from "./http/admin";
 import { evidenceRoutes } from "./http/evidence";
 import { systemRoutes } from "./http/system";
-import { ip, ok, originHost, readJson, COOKIE } from "./http/shared";
+import { ip, ok, acceptsOrigin, readJson, COOKIE } from "./http/shared";
 
 // Re-exported for tests and callers that import them from here.
 export { COOKIE, clientIp, secureCookie, MAX_JSON_BYTES } from "./http/shared";
@@ -65,25 +65,14 @@ export async function dispatch(method, segments, req) {
     }
     if (route.demoOnly && !session?.isDemo) throw forbidden("Available in demo mode only");
     if (method !== "GET") {
-      const origin = req.headers.get("origin");
-      // Behind API Gateway / CDNs the Host header is rewritten, so also accept the forwarded host
-      // and the configured public APP_URL host.
-      const allowedHosts = [
-        req.headers.get("host"),
-        req.headers.get("x-forwarded-host")?.split(",")[0].trim(),
-        originHost(process.env.APP_URL || ""),
-        // Extra public hosts that front this app, e.g. an API Gateway URL (comma separated).
-        ...(process.env.ALLOWED_HOSTS || "").split(",").map((h) => h.trim().toLowerCase()),
-      ].filter(Boolean);
-      if (origin && !allowedHosts.includes(originHost(origin)))
-        throw new AppError("CSRF", "Cross-origin request blocked", 403);
+      if (!acceptsOrigin(req)) throw new AppError("CSRF", "Cross-origin request blocked", 403);
       // Browsers send Sec-Fetch-Site on every request; anything but our own pages (or a request
       // typed by the user) is refused, even when Origin is missing.
       const site = req.headers.get("sec-fetch-site");
       if (site && !["same-origin", "none"].includes(site))
         throw new AppError("CSRF", "Cross-site request blocked", 403);
-      if (session?.userId) rateLimit(`api:${session.userId}`, 240, 60000);
-      else limitClient(ip(req), "api", 240, 60000, 2400);
+      if (session?.userId) await rateLimit(`api:${session.userId}`, 240, 60000);
+      else await limitClient(ip(req), "api", 240, 60000, 2400);
     }
     let body = {};
     if (["POST", "PATCH", "PUT"].includes(method) && !path.startsWith("/uploads")) body = await readJson(req);
