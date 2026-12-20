@@ -33,7 +33,11 @@ export default function FoodHome({ children }) {
       <div className="market">
         <div className="market-photo">{children}</div>
         <div className="market-wrap">
-          <div className="market-copy">\n            <div className="market-kicker"><span className="market-kicker-dot" /> FOOD RESCUE, MADE SIMPLE</div>
+          <div className="market-copy">
+            \n{" "}
+            <div className="market-kicker">
+              <span className="market-kicker-dot" /> FOOD RESCUE, MADE SIMPLE
+            </div>
             <Link className="market-location" href="/map">
               <MapIcon size={17} />
               Greater Noida &amp; Delhi NCR <ArrowUpRight size={16} />

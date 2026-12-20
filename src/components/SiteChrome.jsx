@@ -24,7 +24,11 @@ export function SiteNav() {
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
           {LINKS.map(([h, l]) => (
-            <Link key={h} href={h} className="public-nav-link text-[15px] font-semibold text-charcoal hover:text-terracotta-700">
+            <Link
+              key={h}
+              href={h}
+              className="public-nav-link text-[15px] font-semibold text-charcoal hover:text-terracotta-700"
+            >
               <T>{l}</T>
             </Link>
           ))}
