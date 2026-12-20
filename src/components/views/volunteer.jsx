@@ -2,10 +2,10 @@
 import { Cover } from "../Overview";
 import { Scanner } from "../Tools";
 import { useState } from "react";
-import { useT } from "../Language";
+import { T, useT } from "../Language";
 import { UploadField } from "../UploadField";
 import Link from "next/link";
-import { Navigation } from "lucide-react";
+import { Download, Navigation } from "lucide-react";
 import { useAction, useQ, usePagedAllocations, fmtDateTime, fmtTime } from "@/lib/api";
 import {
   useReasonSheet,
@@ -55,6 +55,20 @@ export function VolDashboard() {
           <Stat label={t("volunteer.home.carried")} value={m?.mealsAccepted} />
           <Stat label={t("volunteer.home.cancellations")} value={v?.cancelledCount} />
         </div>
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 className="font-extrabold text-forest">
+              <T>Contribution certificate</T>
+            </h2>
+            <p className="text-[15px] text-charcoal-70">
+              <T>A PDF of your verified deliveries and meals, for college service hours or your CV.</T>
+            </p>
+          </div>
+          <a className="btn btn-ghost" href="/api/volunteer/certificate" download>
+            <Download size={17} aria-hidden="true" />
+            <T>Download certificate</T>
+          </a>
+        </Card>
         <Card className="space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
