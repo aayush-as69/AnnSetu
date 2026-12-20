@@ -34,7 +34,6 @@ export default function FoodHome({ children }) {
         <div className="market-photo">{children}</div>
         <div className="market-wrap">
           <div className="market-copy">
-            \n{" "}
             <div className="market-kicker">
               <span className="market-kicker-dot" /> FOOD RESCUE, MADE SIMPLE
             </div>
