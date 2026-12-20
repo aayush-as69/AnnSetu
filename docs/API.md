@@ -1,6 +1,6 @@
 # API reference
 
-Base path `/api`. JSON in/out. Errors: `{ "error": { "code", "message" } }`. Session cookie `annsetu_session` (httpOnly, SameSite=Lax, Secure in production). State-changing requests with a cross-origin `Origin` are rejected. Action endpoints accept an `Idempotency-Key` header (replays return the stored result with `idempotentReplay: true`).
+Basepath `/api`. JSON in/out. Errors: `{ "error": { "code", "message" } }`. Session cookie `annsetu_session` (httpOnly, SameSite=Lax, Secure in production). State-changing requests with a cross-origin `Origin` are rejected. Action endpoints accept an `Idempotency-Key` header (replays return the stored result with `idempotentReplay: true`).
 
 Roles: **P** public, **D** donor, **N** NGO, **V** volunteer, **A** admin.
 
