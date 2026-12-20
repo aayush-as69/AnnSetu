@@ -66,7 +66,14 @@ export async function dispatch(method, segments, req) {
     if (route.demoOnly && !session?.isDemo) throw forbidden("Available in demo mode only");
     if (method !== "GET") {
       const origin = req.headers.get("origin");
-      if (origin && originHost(origin) !== req.headers.get("host"))
+      // Behind API Gateway / CDNs the Host header is rewritten, so also accept the forwarded host
+      // and the configured public APP_URL host.
+      const allowedHosts = [
+        req.headers.get("host"),
+        req.headers.get("x-forwarded-host")?.split(",")[0].trim(),
+        originHost(process.env.APP_URL || ""),
+      ].filter(Boolean);
+      if (origin && !allowedHosts.includes(originHost(origin)))
         throw new AppError("CSRF", "Cross-origin request blocked", 403);
       // Browsers send Sec-Fetch-Site on every request; anything but our own pages (or a request
       // typed by the user) is refused, even when Origin is missing.
