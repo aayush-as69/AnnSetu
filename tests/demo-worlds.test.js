@@ -14,6 +14,7 @@ import { enterDemo, resetDemo, listWorlds, dropWorld, purgeDemoWorlds } from "@/
 import { runScenarioAction, scenarioStatus } from "@/server/scenario";
 import { runJobs } from "@/server/jobs";
 import { isDemoMode, isDemoWorld } from "@/lib/modes";
+import { volunteerContribution } from "@/server/http/insights";
 import { goodDonation } from "./helpers";
 
 const dropAll = async () => {
@@ -49,6 +50,23 @@ describe("demo worlds", () => {
     const stray = await enterDemo("ngo", { world: "demo-000000000000" });
     expect(stray.created).toBe(true);
     expect(stray.mode).not.toBe("demo-000000000000");
+  });
+
+  it("show each volunteer the same completed-pickup count as their certificate", async () => {
+    const { mode } = await enterDemo("volunteer");
+    const vols = await db.select().from(s.volunteers).where(eq(s.volunteers.mode, mode));
+    expect(vols.some((v) => v.completedCount > 0)).toBe(true);
+    for (const v of vols) {
+      const c = await volunteerContribution({ mode, role: "volunteer", volunteerId: v.id });
+      expect(v.completedCount).toBe(c.deliveries);
+    }
+    await resetDemo(mode);
+    const [rohit] = await db
+      .select()
+      .from(s.volunteers)
+      .where(and(eq(s.volunteers.mode, mode), eq(s.volunteers.name, "Rohit Chauhan")));
+    const c = await volunteerContribution({ mode, role: "volunteer", volunteerId: rohit.id });
+    expect(rohit.completedCount).toBe(c.deliveries);
   });
 
   it("run the guided scenario and its reset in one world only", async () => {

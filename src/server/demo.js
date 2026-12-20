@@ -8,6 +8,7 @@ import { and, asc, eq, inArray, like, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { roadKm, travelMinutes } from "@/lib/engine/geo";
+import { volunteerReliability } from "@/lib/engine/matching";
 import { createSession } from "./auth";
 import { makeCtx } from "./core";
 import { createDonation, submitDonation } from "./rescue";
@@ -67,6 +68,27 @@ async function wipe(mode, exec = db) {
     s.users,
   ]) {
     await exec.delete(t).where(eq(t.mode, mode));
+  }
+}
+
+// Completed pickups must match the delivery records (the dashboard and the volunteer
+// certificate both show them), so after seeding, each count is taken from the completed
+// allocations rather than a hand-written number. Cancellations stay as seeded.
+async function syncVolunteerCounts(mode) {
+  const vols = await db.select().from(s.volunteers).where(eq(s.volunteers.mode, mode));
+  const done = await db
+    .select({ id: s.allocations.volunteerId, n: sql`count(*)::int` })
+    .from(s.allocations)
+    .where(and(eq(s.allocations.mode, mode), eq(s.allocations.state, "COMPLETED")))
+    .groupBy(s.allocations.volunteerId);
+  const count = new Map(done.map((r) => [r.id, r.n]));
+  for (const v of vols) {
+    const completed = count.get(v.id) || 0;
+    if (completed === v.completedCount) continue;
+    await db
+      .update(s.volunteers)
+      .set({ completedCount: completed, reliability: volunteerReliability(completed, v.cancelledCount) })
+      .where(eq(s.volunteers.id, v.id));
   }
 }
 
@@ -199,6 +221,7 @@ export async function resetDemo(mode = "demo") {
       .where(and(eq(s.organizations.mode, mode), inArray(s.organizations.name, SEED_PENDING_ORGS)));
   });
   await attachSampleDocuments(mode);
+  await syncVolunteerCounts(mode);
   return { scenarioRecordsRemoved: ids.length };
 }
 
@@ -935,6 +958,7 @@ export async function seedDemo(mode = "demo") {
   await submitDonation(donorCtx(O.info), warm.id, { autoMatch: false });
   await (await import("./operations")).monthly(mode);
   await attachSampleDocuments(mode);
+  await syncVolunteerCounts(mode);
   return { orgs: Object.keys(O).length, volunteers: Object.keys(V).length };
 }
 
