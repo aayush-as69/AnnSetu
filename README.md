@@ -206,7 +206,7 @@ tests/                Vitest suites; scripts/ui-check.mjs runs the browser check
 infra/                AWS SAM template and Lambda (designed, not deployed)
 ```
 
-More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [configuration and limits](docs/V3.md) · [security and safety](docs/SECURITY_AND_SAFETY.md) · [release checks](docs/RELEASE.md) · [limitations](docs/LIMITATIONS.md)
+More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [configuration](docs/CONFIGURATION.md) · [security and safety](docs/SECURITY_AND_SAFETY.md) · [release checks](docs/RELEASE.md) · [limitations](docs/LIMITATIONS.md)
 
 ## Roadmap
 

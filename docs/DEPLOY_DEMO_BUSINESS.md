@@ -69,12 +69,13 @@ organisations and volunteers plus their history, and takes well under a second t
 `DEMO_PER_VISITOR=false` to go back to one shared world. The public demo map on the landing page
 always shows the shared world.
 
-**AWS**: the SAM template and Lambda design are parked on the `parked/aws` branch and are not
-maintained on main.
+**AWS**: evidence storage can use Amazon S3 today (`STORAGE_DRIVER=s3`, see
+[configuration](CONFIGURATION.md)). The SAM template and Lambda design in
+[`infra/`](../infra/README.md) are optional and not deployed.
 
-## AWS cost considerations (parked design, estimates, not quotes)
+## AWS cost considerations (estimates, not quotes)
 
-These notes belong to the parked AWS design on `parked/aws`, not to the container deployment on main.
+These notes cover the optional AWS design in `infra/`, not the container deployment.
 Idle prototype: mostly pennies (Lambda per-minute schedule ≈ 43k invocations/month, inside the free tier; DynamoDB on-demand and SNS/S3 at negligible volume). The dominant costs would be the container runtime and a managed PostgreSQL (or RDS) instance, and API Gateway requests at scale. Bedrock is optional and billed per token. Re-check current AWS pricing before budgeting.
 
 ## Three-minute demo script — “The 10 PM Wedding Rescue”

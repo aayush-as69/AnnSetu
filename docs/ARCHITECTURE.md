@@ -14,7 +14,7 @@ flowchart LR
     SSE[SSE stream]
   end
   PG[(PostgreSQL<br/>Drizzle)]
-  FS[(Private evidence<br/>local FS)]
+  FS[(Private evidence<br/>local disk or Amazon S3)]
   UI -->|JSON, cookie session| API --> SVC --> ENG
   SVC --> PG
   API --> FS
@@ -84,4 +84,13 @@ Distances are **estimates**: haversine × 1.35 circuity at 22 km/h. “Routing u
 `GET /api/stream` (Server-Sent Events) polls the latest transition ID every 3 s per connection and emits `change`; clients invalidate their TanStack Query cache. Map data also auto-refreshes every 15 s and shows its age.
 
 
-The AWS deployment design (SAM template, Lambda, EventBridge, Step Functions, Cognito, DynamoDB) lives on the `parked/aws` branch.
+The AWS deployment design (SAM template, Lambda, EventBridge, Step Functions, SNS, Bedrock, Cognito, DynamoDB) is in [`infra/`](../infra/README.md). It is optional and not deployed. Amazon S3 evidence storage is the AWS service in use today.
+
+## Design decisions
+
+- **Language cookie.** The signed-in layout reads the language cookie, not the root layout. Reading it in the root layout would make every public page dynamic and lose the static landing page. Public pages switch language on the client.
+- **CSP on static pages.** Prerendered pages are the same HTML for everyone and cannot carry a nonce, so they allow inline scripts. Every other directive matches the dynamic pages, which use a per-request nonce with `'strict-dynamic'`.
+- **WhatsApp recipients.** Numbers come from the organisation's or volunteer's own profile with an explicit opt-in, never from an operator-maintained list.
+- **Rules first, AI optional.** Donation intake is pre-filled by rules. The Bedrock adapter is off unless `AI_DRIVER=bedrock` is set, and falls back to rules on any error.
+- **Jobs in production.** The worker calls `POST /api/internal/jobs` with the cron secret instead of running a script, so the production image needs no dev dependencies.
+- **Verified impact only.** Dashboards count meals only after the recipient confirms the handover. Rejected meals are recorded, not hidden.

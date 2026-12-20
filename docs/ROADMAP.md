@@ -17,9 +17,8 @@ AnnSetu is a hackathon-stage prototype. This is the order we would take it towar
 - **More languages** after Hindi (Punjabi, Bengali) through the same phrase tables.
 - **Partner API** so caterers' order systems can create donations directly.
 
+- **Deploy the AWS design.** The SAM template in [`infra/`](../infra/README.md) (API Gateway, Lambda schedule, EventBridge, Step Functions, SNS, Bedrock for drafting donations from free text) is written and covered by mocked tests, but not deployed.
+
 ## Known limits today
 
-- Meal counts are donor estimates; only recipient-confirmed meals count as impact.
-- Maps need internet access to OpenStreetMap tiles.
-- Billing runs in Razorpay test mode only, and the pilot is free.
-- See [prototype limits](LIMITATIONS.md) and [V3 configuration and limits](V3.md).
+See [known limits](LIMITATIONS.md) and [configuration](CONFIGURATION.md).

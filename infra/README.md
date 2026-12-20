@@ -1,6 +1,6 @@
 # Optional AWS providers
 
-Recovered from AnnSetu-V3-UI.zip (SHA-256 485e5bef743667a705c302cb05c02c092510efc5328f96afd1f6d2d94a262343) on top of main at 0bda6557. This is a reconstruction. The archive had no Git metadata. Keep the existing app, database migrations, authentication, alert channels, billing and evidence storage.
+Optional AWS adapters and an AWS SAM template for running AnnSetu on serverless AWS services. Everything here is off by default and has not been deployed. The app, its PostgreSQL database, authentication, alert channels, billing and evidence storage work without it. Amazon S3 evidence storage is configured separately and is in use today (see [configuration](../docs/CONFIGURATION.md)).
 
 ## Configuration
 

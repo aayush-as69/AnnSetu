@@ -1,6 +1,6 @@
 # Features and recent improvements
 
-This page lists what changed in the latest rounds of work on AnnSetu V3, newest first, and how each change was tested. For what the app does overall, see the [README](../README.md#what-it-does).
+What changed during Winter Hacks, newest first, and how each change was tested. For what the app does overall, see the [README](../README.md#features).
 
 ## December 20, 2026: usability and new features
 
@@ -21,8 +21,8 @@ This page lists what changed in the latest rounds of work on AnnSetu V3, newest 
 - **Security advisories cleared.** `npm audit` reports 0 issues.
 - **Code split for maintainability.** The REST routes (about 1,350 lines) are now 8 files by area; the rescue service (about 1,660 lines) is 8 files by lifecycle stage; the donor and admin screens are one file per screen. Behaviour is unchanged.
 - **Code review fixes** (earlier the same day): reset links are emailed instead of returned by the API; admin messages are scoped to their mode; per-client rate limits for public endpoints; receipts are looked up by id; exports no longer stop at 200 rows; upload ownership is checked on edit; request bodies are capped at 64 KB; secure cookies behind HTTPS proxies; the health check reports when dispatch is blocked; graceful shutdown; new database indexes. 15 tests.
-- **Audit findings** (8): deleted NGO needs no longer receive food; fully booked serving windows are skipped so another shelter can be matched; the map shows every opening window; reports page past the newest 200; failed CSR emails retry for six months; health reflects blocked dispatch; dashboard and CSR use India time; registration keeps the phone number the donor typed. 11 tests.
+- **Bug fixes** (8): deleted NGO needs no longer receive food; fully booked serving windows are skipped so another shelter can be matched; the map shows every opening window; reports page past the newest 200; failed CSR emails retry for six months; health reflects blocked dispatch; dashboard and CSR use India time; registration keeps the phone number the donor typed. 11 tests.
 
 ## Testing
 
-`npm run test:full` runs the Vitest suites against a live local server and a disposable database (245 tests at the time of writing). `npm run test:ui` loads 54 pages at desktop and phone width and fails on layout overflow, serious accessibility violations, page errors or engineering jargon on role screens. See [verification](TESTING.md).
+`npm run test:full` runs the Vitest suites against a live local server and a disposable database (250 tests in 27 files on the latest CI run). `npm run test:ui` loads 54 pages at desktop and phone width and fails on layout overflow, serious accessibility violations, page errors or engineering jargon on role screens. See [verification](TESTING.md).

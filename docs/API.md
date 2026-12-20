@@ -33,7 +33,7 @@ Roles: **P** public, **D** donor, **N** NGO, **V** volunteer, **A** admin.
 
 Status codes: 400 validation, 401 unauthenticated, 403 forbidden/CSRF, 404, 409 conflict/invalid state, 410 expired code/window, 422 dispatch blocked, 429 rate limited/locked code.
 
-## V3 additions
+## Kitchens, reports, billing and leads
 
 All paths below use /api. Normal POST requests use the existing session, origin and rate checks. The Razorpay callback uses raw-body signature verification.
 

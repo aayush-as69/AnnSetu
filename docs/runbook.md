@@ -97,6 +97,10 @@ Production needs at least `ANNSETU_ENV=production`, `DATABASE_URL`, `TOKEN_SECRE
 balancer), `DEMO_ENABLED=false` and the storage variables. The app exits at start-up if required
 settings are missing. See `.env.example` for the rest.
 
+A database created earlier with `npm run db:push` has the tables but no migration history. Run
+`npm run db:push` once to add the foreign keys (it stops and names the row if orphan records block
+one), then `npm run db:migrate -- --adopt-push-db`.
+
 ## Rollback
 
 - **Code only** (no new migration in the release): start the previous image tag. Done.
@@ -120,8 +124,8 @@ After any rotation, check `/api/health` and send yourself a test alert.
 
 ## Open decisions (not code)
 
-- Choose the host and the database provider.
-- Create the bucket(s) and the uptime monitor.
+- Choose a managed database provider for production (the hackathon demo runs on Render).
+- Set up the uptime monitor on `/api/health`.
 - Meta Business account and an approved WhatsApp template.
 - Legal review of the privacy policy and terms (DPDP Act) and food-safety sign-off on the
   thresholds in `src/lib/engine/policy.js`.

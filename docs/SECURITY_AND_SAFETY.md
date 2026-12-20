@@ -17,7 +17,9 @@
 - **Headers**: `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`.
 - **Storage**: a private bucket; files are reached only through 5-minute signed URLs after a permission check.
 
-Not done: Cognito/MFA wiring, CSP header, dependency audit remediation (`npm audit` reports advisories in transitive dev/AWS packages), malware scanning of uploads, distributed rate limiting, field-level encryption.
+A nonce-based Content Security Policy is set on dynamic pages and HSTS in production, and `npm audit` reports 0 issues.
+
+Not done: Cognito/MFA wiring, malware scanning of uploads, distributed rate limiting, field-level encryption.
 
 ## Food-safety assumptions
 
