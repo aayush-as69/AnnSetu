@@ -121,16 +121,22 @@ The engine in `src/lib/engine` is pure logic, so the home-page simulator in the 
 
 ## How we use AWS
 
-Honest status as of submission:
+Honest status as of submission. The Next.js app and its PostgreSQL database run on Render. AWS sits in front of it and around it.
 
-**Live in this build**
+**In use**
 
-- **Amazon S3 for evidence uploads.** Food photos and partner verification documents are stored in a private bucket in **ap-south-1 (Mumbai)**, written with `@aws-sdk/client-s3` (`src/server/storage.js`). Nothing in the bucket is public. After a permission check the app hands out a short-lived (5 minute) SigV4 presigned GET URL. Turn it on with `STORAGE_DRIVER=s3`. The bucket is reached by a dedicated IAM user whose policy allows only object read, write and delete on that bucket, and an upload from the running app has been verified landing in it.
+- **Amazon API Gateway (HTTP API), ap-south-1.** The app is served through API Gateway at [ruaueur4vc.execute-api.ap-south-1.amazonaws.com/demo](https://ruaueur4vc.execute-api.ap-south-1.amazonaws.com/demo), which proxies to the Render service with throttling.
+- **Amazon S3 for evidence uploads.** Food photos and partner verification documents are stored in a private bucket in **ap-south-1 (Mumbai)**, written with `@aws-sdk/client-s3` (`src/server/storage.js`). Nothing in the bucket is public. After a permission check the app hands out a short-lived (5 minute) SigV4 presigned GET URL. The live demo runs with `STORAGE_DRIVER=s3`, through a dedicated IAM user whose policy allows only object read, write and delete on that bucket.
+- **AWS SAM and CloudFormation.** [`infra/template.yaml`](infra/template.yaml) is deployed as the CloudFormation stack `annsetu` in ap-south-1 (15 resources).
 - **AWS CLI for database backups.** `scripts/backup.sh` runs `pg_dump | gzip`, uploads with `aws s3 cp` and keeps the newest 14 copies with `aws s3 ls` and `aws s3 rm`.
 
-**Designed, not deployed**
+**Provisioned by the stack, not yet wired into the live app**
 
-[`infra/`](infra/README.md) holds an AWS SAM template and optional provider adapters for API Gateway, Lambda, EventBridge, Step Functions, SNS, Amazon Bedrock (draft donation fields from free text), Cognito, DynamoDB, Secrets Manager and CloudWatch. These are covered by mocked tests only. They have not been deployed, and the app runs fully without them.
+The same stack creates a scheduled Lambda (calls the app's sweep endpoint), an EventBridge bus, a Step Functions workflow, an SNS topic, a Cognito user pool, a DynamoDB table, a Secrets Manager secret and CloudWatch logs and alarms. The app has adapters for EventBridge, Step Functions and SNS (`src/server/aws.js`), switched on by the settings in [`infra/README.md`](infra/README.md). The live demo does not set them yet, so rescue events still flow through PostgreSQL, and PostgreSQL sessions remain the source of truth instead of Cognito and DynamoDB.
+
+**Designed only**
+
+- **Amazon Bedrock** for drafting donation fields from free text (`AI_DRIVER=bedrock`). The adapter is written and covered by mocked tests, but it is not enabled anywhere. Intake uses rules.
 
 ## Quick start
 
@@ -203,7 +209,7 @@ src/server/lifecycle  the rescue lifecycle by stage, entry point src/server/resc
 src/lib/engine        pure screening, matching and state-machine logic (server and browser)
 src/db, drizzle/      schema and versioned migrations
 tests/                Vitest suites; scripts/ui-check.mjs runs the browser checks
-infra/                AWS SAM template and Lambda (designed, not deployed)
+infra/                AWS SAM template and Lambda (deployed as stack annsetu)
 ```
 
 More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [configuration](docs/CONFIGURATION.md) · [security and safety](docs/SECURITY_AND_SAFETY.md) · [release checks](docs/RELEASE.md) · [limitations](docs/LIMITATIONS.md)
