@@ -14,7 +14,7 @@ const FAKE_PHONE = "+1 555 010 0199";
 const WA = { WHATSAPP_TOKEN: "fake-token", WHATSAPP_PHONE_NUMBER_ID: "1234", WHATSAPP_TEMPLATE_PROPOSAL: "food_offer" };
 const SMTP = { SMTP_HOST: "smtp.example.org", MAIL_FROM: "alerts@example.org" };
 const stub = (vars) => Object.entries(vars).forEach(([k, v]) => vi.stubEnv(k, v));
-for (const k of [...Object.keys(WA), ...Object.keys(SMTP), "WHATSAPP_TEMPLATE_ASSIGNMENT", "APP_URL"])
+for (const k of [...Object.keys(WA), ...Object.keys(SMTP), "WHATSAPP_TEMPLATE_ASSIGNMENT", "APP_URL", "TOKEN_SECRET"])
   vi.stubEnv(k, "");
 
 beforeEach(async () => {
@@ -23,7 +23,7 @@ beforeEach(async () => {
 afterEach(() => {
   setTransports(null);
   vi.unstubAllGlobals();
-  for (const k of [...Object.keys(WA), ...Object.keys(SMTP), "WHATSAPP_TEMPLATE_ASSIGNMENT", "APP_URL"])
+  for (const k of [...Object.keys(WA), ...Object.keys(SMTP), "WHATSAPP_TEMPLATE_ASSIGNMENT", "APP_URL", "TOKEN_SECRET"])
     vi.stubEnv(k, "");
 });
 afterAll(async () => {
@@ -74,7 +74,7 @@ describe("alerts with content", () => {
   });
 
   it("sends the WhatsApp template with the six variables to an opted-in NGO", async () => {
-    stub({ ...WA, APP_URL: "https://annsetu.example.org" });
+    stub({ ...WA, APP_URL: "https://annsetu.example.org", TOKEN_SECRET: "test-only-signing-key".repeat(2) });
     const whatsapp = vi.fn().mockResolvedValue();
     setTransports({ whatsapp, email: vi.fn() });
     const { alloc } = await proposalFor();
