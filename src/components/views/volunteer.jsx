@@ -1,5 +1,5 @@
 "use client";
-import { Cover, ImpactBoard } from "../Overview";
+import { Cover } from "../Overview";
 import { Scanner } from "../Tools";
 import { useState } from "react";
 import { useT } from "../Language";

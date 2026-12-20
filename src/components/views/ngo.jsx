@@ -1,5 +1,5 @@
 "use client";
-import { Cover, ImpactBoard } from "../Overview";
+import { Cover } from "../Overview";
 import { Scanner, Forecast } from "../Tools";
 import { Slip, SlipList } from "../Slip";
 import { useState } from "react";
@@ -7,7 +7,7 @@ import { useT } from "../Language";
 import { UploadField } from "../UploadField";
 import { DAY_KEYS, describeDays, hasDay, toggleDay } from "@/lib/weekdays";
 import Link from "next/link";
-import { useAction, useQ, usePagedAllocations, fmtDateTime, fmtTime } from "@/lib/api";
+import { useAction, useQ, usePagedAllocations, fmtDateTime } from "@/lib/api";
 import {
   useReasonSheet,
   Btn,
@@ -16,10 +16,8 @@ import {
   Field,
   Input,
   Loading,
-  Notice,
   PageHeader,
   Pill,
-  Select,
   Stat,
   Table,
   Td,
