@@ -72,6 +72,8 @@ export async function dispatch(method, segments, req) {
         req.headers.get("host"),
         req.headers.get("x-forwarded-host")?.split(",")[0].trim(),
         originHost(process.env.APP_URL || ""),
+        // Extra public hosts that front this app, e.g. an API Gateway URL (comma separated).
+        ...(process.env.ALLOWED_HOSTS || "").split(",").map((h) => h.trim().toLowerCase()),
       ].filter(Boolean);
       if (origin && !allowedHosts.includes(originHost(origin)))
         throw new AppError("CSRF", "Cross-origin request blocked", 403);
