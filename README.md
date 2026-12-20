@@ -2,7 +2,9 @@
 
 Coordinate surplus meal pickups across Greater Noida and Delhi NCR. A donor registers a batch, the engine screens it and proposes recipient allocations, and a volunteer confirms each handover. Only recipient-confirmed meals count towards verified impact.
 
-This is a local hackathon build. Use fictional data for demonstrations. Software screening does not certify that food is safe.
+Built by **Team Startend** for **Winter Hacks** (Bharat Builds Tour, WeMakeDevs × AWS Builder Center), December 17–20, 2026.
+
+This is a hackathon build. Use fictional data for demonstrations. Software screening does not certify that food is safe.
 
 See [release checks and operating procedures](docs/RELEASE.md) before deployment.
 
@@ -75,3 +77,14 @@ A database created earlier with `npm run db:push` has the tables but no migratio
 - `src/db/schema.js` and `drizzle/` — schema and migrations. `tests/` — Vitest suites; `scripts/ui-check.mjs` — browser checks.
 
 The Next.js App Router application uses JavaScript and JSX, Drizzle, PostgreSQL, Leaflet and Tailwind. The merged landing experience lives in src/app/(site) and src/components/Story.jsx. Server policy, the matching engine, role workspaces, reporting, audits, tests and jobs use Version B as their foundation. Version A supplied the landing layout, lifecycle, role showcase and the approach to orchestration. Public and guided maps use B’s shared map renderer and data model. Local photos come from the Pexels references in Version B (6646987, 6995247 and 36766850).
+
+## Team Startend
+
+| Name | Role |
+| --- | --- |
+| Divyansh Pandey | Team leader |
+| Aayush Singh | Team member |
+| Bhavya Gupta | Team member |
+| Divyaa Mohan | Team member |
+
+Made for Winter Hacks, Bharat Builds Tour by WeMakeDevs in collaboration with AWS Builder Center. Questions or feedback: open an issue on [aayush-as69/AnnSetu](https://github.com/aayush-as69/AnnSetu/issues).
