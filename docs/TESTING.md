@@ -2,9 +2,11 @@
 
 ## Latest results
 
-GitHub Actions runs on every push to `main`. The latest run: lint and Prettier clean, migrations applied to an empty PostgreSQL database, production build, **250 tests in 27 files passing**, and **54 browser page checks** at 1366 and 390 pixels with no failures or page errors.
+GitHub Actions runs lint, formatting, migrations, a production build, coverage and browser checks on pull requests and pushes to main.
 
-What the suites cover:
+The local integration run on 20 December 2026 passed 280 tests in 29 files against disposable PostgreSQL. V8 reported 53.96% branch coverage (2,755 of 5,105), 63.53% line coverage, 61.42% statement coverage and 47.68% function coverage. The repository-wide branch minimum is 53%. The test scope still includes all JavaScript and JSX under src. These results exclude the separate Playwright suite.
+
+The suite covers the following areas.
 
 - **Engine**: screening rules, matching scores and the state machine, as pure functions.
 - **Lifecycle**: allocation with row locks (four simultaneous claims, one winner), pickup and delivery codes, cancellation and reassignment, idempotent replays after a network drop.
@@ -23,7 +25,7 @@ Backup and restore scripts have their own tests with a failing dump producer and
 | Landing page transfer | 527 KB (JS 221 KB, images 41 KB, self-hosted fonts 223 KB) |
 | Admin analytics payload | 2.3 KB, aggregated in SQL |
 
-Not measured: Lighthouse scores and a full k6 load run (`loadtest/k6.js` is included but not run in CI).
+See [local k6 results](../loadtest/README.md). CI excludes k6. Lighthouse scores remain unmeasured.
 
 ## Reproduce
 

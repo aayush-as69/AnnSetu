@@ -15,7 +15,7 @@ export const evidenceRoutes = [
     p: "/ai/extract",
     roles: ["donor"],
     h: async ({ body, session }) => {
-      rateLimit(`ai:${session.userId}`, 20, 600000);
+      await rateLimit(`ai:${session.userId}`, 20, 600000);
       const b = z.object({ text: z.string().min(3).max(800) }).parse(body);
       return ok({
         ...(await extractDonation(b.text, session.mode)),
@@ -29,7 +29,7 @@ export const evidenceRoutes = [
     p: "/uploads",
     roles: ["donor", "ngo", "volunteer", "admin"],
     h: async ({ req, session, query }) => {
-      rateLimit(`up:${session.userId}`, 20, 600000);
+      await rateLimit(`up:${session.userId}`, 20, 600000);
       const purpose = PURPOSES.includes(query.purpose) ? query.purpose : "donation_photo";
       // Refuse oversized uploads from the declared length, before reading a byte of the body.
       const declared = Number(req.headers.get("content-length"));

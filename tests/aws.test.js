@@ -95,3 +95,86 @@ it("validates live Bedrock drafts, falls back on bad data, and keeps demos local
   expect(await run("live")).toEqual({ source: "bedrock", fields: { mealsTotal: 12 } });
   expect((await run("live")).source).toBe("rules");
 });
+it("sends only a single watched reservation through EventBridge, even during a direct-mode migration", async () => {
+  vi.stubEnv("ANNSETU_WORKFLOW_DRIVER", "eventbridge");
+  vi.stubEnv("ANNSETU_EVENT_BUS", "bus");
+  vi.stubEnv("ANNSETU_STATE_MACHINE", "legacy");
+  const values = vi.fn(),
+    tx = { insert: () => ({ values }) };
+  for (const [entityType, to, watch] of [
+    ["allocation", "RESERVED", true],
+    ["donation", "RESERVED", undefined],
+    ["allocation", "DELIVERED", undefined],
+  ]) {
+    await queueTransition(tx, { mode: "live" }, { entityType, to });
+    const [rows] = values.mock.lastCall;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].kind).toBe("aws.event");
+    expect(rows[0].payload.watch).toBe(watch);
+  }
+});
+it("requires the cron secret before delivering real outbox rows to mocked services", async () => {
+  const { systemRoutes } = await import("@/server/http/system");
+  const { notify } = await import("@/server/core");
+  const h = systemRoutes.find((r) => r.p === "/internal/aws").h;
+  vi.stubEnv("INTERNAL_CRON_SECRET", "test-cron-secret-xyz");
+  vi.stubEnv("NOTIFY_DRIVER", "sns");
+  vi.stubEnv("SNS_TOPIC_ARN", "topic");
+  const call = (secret) => h({ req: { headers: new Headers({ "x-cron-secret": secret }) } });
+  await expect(call("bad")).rejects.toMatchObject({ status: 403 });
+  const rows = [];
+  await notify(
+    {
+      execute: vi.fn(),
+      insert: (table) => ({
+        values: (value) => {
+          if (table === outbox) rows.push(value);
+        },
+      }),
+    },
+    { mode: "live", correlationId: "test-correlation" },
+    { role: "admin", message: "private" },
+  );
+  expect(rows[0].payload).toEqual({ role: "admin", correlationId: "test-correlation" });
+  const [row] = await db.insert(outbox).values(rows).returning();
+  try {
+    const response = await call("test-cron-secret-xyz");
+    expect((await response.json()).processed).toBeGreaterThan(0);
+    expect(JSON.parse(mocks.sns.mock.calls[0][0].input.Message)).toEqual({ ...row.payload, eventId: row.id });
+  } finally {
+    await db.delete(outbox).where(inArray(outbox.id, [row.id]));
+  }
+});
+it("handles duplicate direct executions, rejects missing destinations and falls back on Bedrock timeouts", async () => {
+  vi.stubEnv("ANNSETU_STATE_MACHINE", "machine");
+  mocks.workflow.mockRejectedValueOnce({ name: "ExecutionAlreadyExists" }).mockRejectedValueOnce(Error("denied"));
+  const run = () => send({ kind: "aws.workflow", id: "job", payload: {} });
+  await expect(run()).resolves.toBeUndefined();
+  await expect(run()).rejects.toThrow("denied");
+  await expect(send({ kind: "unknown" })).rejects.toThrow("unavailable");
+  vi.stubEnv("AI_DRIVER", "bedrock");
+  vi.stubEnv("BEDROCK_MODEL_ID", "model");
+  mocks.ai.mockRejectedValueOnce(Error("timeout"));
+  expect((await extractDonation("50 veg meals", "live")).source).toBe("rules");
+  expect(mocks.ai.mock.calls[0][0].input.modelId).toBe("model");
+});
+it("derives non-secret runtime settings from one stack and an explicit model", async () => {
+  const { settings } = await import("../scripts/aws-settings.mjs");
+  const Outputs = Object.entries({
+    ApiEndpoint: "https://abc.execute-api.ap-south-1.amazonaws.com",
+    RescueEventBus: "rescues",
+    RescueWorkflowArn: "machine",
+    NotificationTopicArn: "arn:aws:sns:ap-south-1:123456789012:test",
+    OtherSecret: "private",
+  }).map(([OutputKey, OutputValue]) => ({ OutputKey, OutputValue }));
+  const snapshot = { Stacks: [{ Outputs }] };
+  expect(settings(snapshot, "model")).toMatchObject({
+    AI_DRIVER: "bedrock",
+    AWS_REGION: "ap-south-1",
+    ANNSETU_WORKFLOW_DRIVER: "eventbridge",
+    NOTIFY_DRIVER: "sns",
+  });
+  expect(JSON.stringify(settings(snapshot, "model"))).not.toContain("private");
+  expect(() => settings(snapshot, "model\nOTHER=value")).toThrow();
+  expect(() => settings({ Stacks: [] }, "model")).toThrow();
+});

@@ -6,8 +6,11 @@ const env = process.env;
 export async function queueTransition(tx, ctx, event) {
   if (ctx.mode !== "live") return;
   const rows = [];
-  if (env.ANNSETU_EVENT_BUS) rows.push({ mode: "live", kind: "aws.event", payload: event });
-  if (env.ANNSETU_STATE_MACHINE && event.entityType === "allocation" && event.to === "RESERVED")
+  const reservation = event.entityType === "allocation" && event.to === "RESERVED";
+  const viaBus = env.ANNSETU_WORKFLOW_DRIVER === "eventbridge";
+  if (env.ANNSETU_EVENT_BUS)
+    rows.push({ mode: "live", kind: "aws.event", payload: viaBus && reservation ? { ...event, watch: true } : event });
+  if (env.ANNSETU_STATE_MACHINE && !viaBus && reservation)
     rows.push({ mode: "live", kind: "aws.workflow", payload: event });
   if (rows.length) await tx.insert(outbox).values(rows);
 }
@@ -25,6 +28,7 @@ export async function send({ kind, payload, id }) {
           },
         ],
       }),
+      { abortSignal: AbortSignal.timeout(5000) },
     );
     if (result.FailedEntryCount) throw Error("event rejected");
   } else if (kind === "aws.workflow" && env.ANNSETU_STATE_MACHINE) {
@@ -36,6 +40,7 @@ export async function send({ kind, payload, id }) {
           name: "rescue-" + id,
           input: JSON.stringify(payload),
         }),
+        { abortSignal: AbortSignal.timeout(5000) },
       );
     } catch (err) {
       // A retry can arrive after a Standard execution has completed.
@@ -45,19 +50,21 @@ export async function send({ kind, payload, id }) {
     const { SNSClient, PublishCommand } = await import("@aws-sdk/client-sns");
     await new SNSClient({}).send(
       new PublishCommand({ TopicArn: env.SNS_TOPIC_ARN, Message: JSON.stringify({ ...payload, eventId: id }) }),
+      { abortSignal: AbortSignal.timeout(5000) },
     );
   } else throw Error("AWS destination unavailable");
 }
 
 // Lease only enabled destinations. Leave disabled records pending for later resumption.
-export async function flushAws(limit = 30) {
+export async function flushAws(limit = 30, budgetMs = 12000) {
+  const deadline = Date.now() + budgetMs;
   const enabled = [];
   if (env.ANNSETU_EVENT_BUS) enabled.push("aws.event");
   if (env.ANNSETU_STATE_MACHINE) enabled.push("aws.workflow");
   if (env.NOTIFY_DRIVER === "sns" && env.SNS_TOPIC_ARN) enabled.push("aws.sns");
   if (!enabled.length) return 0;
   let processed = 0;
-  for (; processed < limit; processed++) {
+  for (; processed < limit && Date.now() < deadline; processed++) {
     const [job] = await db
       .update(outbox)
       .set({ attempts: sql`attempts + 1`, due: sql`now() + interval '5 minutes'` })

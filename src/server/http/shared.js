@@ -53,14 +53,24 @@ export function clientIp(req, env = process.env) {
   return chain[Math.max(0, chain.length - hops)];
 }
 export const ip = (req) => clientIp(req);
-// "null" (sandboxed frames, file: pages) and malformed origins are never our own host.
-export const originHost = (origin) => {
+// A gateway may rewrite Host. An arbitrary forwarded host must never grant access.
+export function acceptsOrigin(req, env = process.env) {
+  const origin = req.headers.get("origin");
+  if (origin === null) return true;
   try {
-    return new URL(origin).host;
+    const u = new URL(origin);
+    if (u.origin !== origin || !["http:", "https:"].includes(u.protocol)) return false;
+    const configured = env.APP_URL || env.RENDER_EXTERNAL_URL;
+    const primary = configured ? new URL(configured).origin : null;
+    const gateway = env.API_GATEWAY_ORIGIN;
+    const aliases = (env.ALLOWED_HOSTS || "").split(",").map((host) => host.trim().toLowerCase());
+    if (u.protocol === "https:" && (origin === gateway || aliases.includes(u.host))) return true;
+    if (primary && !LOCAL_HOSTS.has(new URL(primary).hostname)) return origin === primary;
+    return u.host === req.headers.get("host") && (u.protocol === "https:" || LOCAL_HOSTS.has(u.hostname));
   } catch {
-    return null;
+    return false;
   }
-};
+}
 // JSON bodies are small forms; uploads have their own route and limit. A body over the limit is
 // refused before it is parsed, by Content-Length and again while streaming.
 export const MAX_JSON_BYTES = 64 * 1024;

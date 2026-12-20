@@ -1,3 +1,4 @@
+import { flushAws } from "../aws";
 // Realtime events and the internal endpoints the jobs runner calls.
 import crypto from "node:crypto";
 import { z } from "zod";
@@ -20,6 +21,15 @@ function cronAuthorized(req) {
 }
 
 export const systemRoutes = [
+  {
+    m: "POST",
+    p: "/internal/aws",
+    roles: PUBLIC,
+    h: async ({ req }) => {
+      if (!cronAuthorized(req)) throw new AppError("FORBIDDEN", "Forbidden", 403);
+      return ok({ processed: await flushAws() });
+    },
+  },
   // ---- realtime
   {
     m: "GET",

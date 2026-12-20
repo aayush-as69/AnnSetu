@@ -13,10 +13,10 @@ AnnSetu is a hackathon-stage prototype. These are the limits we know about.
 ## Operations
 
 - WhatsApp alerts need a Meta Business account and an approved template. Without them, alerts fall back to email and then in-app.
-- Rate limits are per server instance, not distributed.
+- Public deployments require PostgreSQL for shared limits. Offline development defaults to process-local counters.
 - Uploads are not scanned for malware.
 - The privacy policy and terms (DPDP Act) have not had a legal review.
 - Speech input and QR scanning depend on the browser and device, and have not been tested on a wide range of hardware.
-- The AWS stack in [`infra/`](../infra/README.md) is deployed, and the live app is served through its API Gateway and stores evidence in its S3 bucket. EventBridge, Step Functions, SNS, Cognito and DynamoDB are provisioned but not wired in, and Bedrock is designed only.
+- The [AWS setup guide](../infra/README.md) covers the Gateway origin, scheduled delivery, EventBridge reservation watches, SNS and Bedrock. The updated stack and app settings still require deployment and cloud verification. Cognito and DynamoDB remain migration options.
 
 See [configuration](CONFIGURATION.md) for how each optional provider behaves, and [release checks](RELEASE.md) before any live launch.

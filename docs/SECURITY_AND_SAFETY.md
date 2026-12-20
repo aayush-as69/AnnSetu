@@ -5,7 +5,7 @@
 - **Auth**: scrypt password hashing; random 256-bit session tokens stored only as SHA-256 hashes; 12 h expiry; httpOnly + SameSite=Lax cookie (Secure when `ANNSETU_ENV=production`).
 - **RBAC**: each route declares allowed roles; services re-check ownership (donor org, recipient org, assigned volunteer). Non-parties get 404/403. Admins cannot be self-registered (`npm run create-admin`).
 - **Validation**: Zod schemas on all inputs; DB `CHECK` constraints on inventory.
-- **Rate limiting**: in-memory sliding window (login, register, reset, contact, uploads, AI, code verification, generic API). *Single-instance only; API Gateway throttling is the AWS equivalent.*
+- Public deployments share PostgreSQL sliding windows across replicas. Limits use keyed digests and return 503 on store outages. Local development can opt in with `RATE_LIMIT_STORE=postgres`.
 - **CSRF**: Origin/host check on mutating requests plus SameSite cookies.
 - **Verification codes**: HMAC-derived 6-digit codes (no plaintext stored), bound to token + allocation + kind, 30-min expiry, single use, 5 attempts (counted outside the business transaction so failures persist), concurrent replay yields one winner.
 - **Idempotency keys** on action endpoints.

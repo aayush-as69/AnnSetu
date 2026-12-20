@@ -52,8 +52,8 @@ export const oneTapRoutes = [
     p: "/a/:token",
     roles: PUBLIC,
     h: async ({ req, params }) => {
-      limitClient(ip(req), "onetap", 30, 60000, 300);
-      rateLimit(`onetap:link:${String(params.token).slice(0, 32)}`, 20, 60000);
+      await limitClient(ip(req), "onetap", 30, 60000, 300);
+      await rateLimit(`onetap:link:${String(params.token).slice(0, 32)}`, 20, 60000);
       return ok(await onetap.viewLink(params.token));
     },
   },
@@ -62,8 +62,8 @@ export const oneTapRoutes = [
     p: "/a/:token",
     roles: PUBLIC,
     h: async ({ req, params, body, correlationId }) => {
-      limitClient(ip(req), "onetap", 30, 60000, 300);
-      rateLimit(`onetap:link:${String(params.token).slice(0, 32)}`, 20, 60000);
+      await limitClient(ip(req), "onetap", 30, 60000, 300);
+      await rateLimit(`onetap:link:${String(params.token).slice(0, 32)}`, 20, 60000);
       const b = z
         .object({ action: z.enum(["accept", "reject"]), reason: z.string().trim().max(300).optional() })
         .refine((v) => v.action === "accept" || (v.reason || "").length >= 3, {
@@ -120,7 +120,7 @@ export const allocationRoutes = [
         resolve: ["admin"],
       }[b.action];
       if (!need.includes(session.role)) throw forbidden();
-      if (["pickup", "deliver"].includes(b.action)) rateLimit(`verify:${session.userId}`, 20, 60000);
+      if (["pickup", "deliver"].includes(b.action)) await rateLimit(`verify:${session.userId}`, 20, 60000);
       // A handover photo must be the caller's own upload; it is linked to the allocation through
       // the transition record, which is what the evidence party check reads.
       if (b.evidenceKey) {

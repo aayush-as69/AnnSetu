@@ -1,6 +1,7 @@
 // Everything that runs on a schedule, in order, for one mode. Called by scripts/jobs.mjs in
 // development and by POST /api/internal/jobs (shared secret) in production, so the standalone
 // image needs no build tools to run its jobs.
+import { cleanupLimits } from "./ratelimit";
 import { flushAws } from "./aws";
 import { sweep } from "./rescue";
 import { monthly, resetDailyCapacity } from "./operations";
@@ -59,6 +60,7 @@ async function runFor(mode, lane) {
     if (mode === "live") {
       await run("statements", () => sendMonthlyStatements(mode, { send: emailSender(), catchUp: true }));
       await run("orphanUploads", () => deleteOrphanUploads());
+      await run("limits", cleanupLimits);
       await run("sessions", () => purgeExpiredSessions());
       await run("retention", () => applyRetention());
       if (demoEnabled()) await run("demoWorlds", () => purgeDemoWorlds());

@@ -1,0 +1,54 @@
+{
+  "vus_max": {
+    "value": 50,
+    "min": 50,
+    "max": 50
+  },
+  "http_reqs": {
+    "count": 6081,
+    "rate": 30.691087318476104
+  },
+  "http_req_failed": {
+    "passes": 0,
+    "fails": 6081,
+    "value": 0,
+    "failedThresholds": []
+  },
+  "checks": {
+    "passes": 5171,
+    "fails": 0,
+    "value": 1,
+    "failedThresholds": []
+  },
+  "rescues_completed": {
+    "rate": 0.6763041770557142,
+    "count": 134,
+    "failedThresholds": []
+  },
+  "http_req_duration{kind:read}": {
+    "p(90)": 252.483097,
+    "p(95)": 382.366463,
+    "avg": 104.52368769655703,
+    "min": 3.52278,
+    "med": 48.707954,
+    "max": 1768.250384,
+    "failedThresholds": []
+  },
+  "http_req_duration{kind:write}": {
+    "p(90)": 982.9060628000003,
+    "p(95)": 1402.9343591499999,
+    "avg": 384.2602401638305,
+    "min": 14.501235,
+    "med": 158.16964,
+    "max": 5142.246057,
+    "failedThresholds": []
+  },
+  "handover_step_ms": {
+    "avg": 287.77436823104694,
+    "min": 15,
+    "med": 141,
+    "max": 3147,
+    "p(90)": 717.5,
+    "p(95)": 1098.5500000000006
+  }
+}

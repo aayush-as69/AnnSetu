@@ -1,11 +1,19 @@
 import { AppError } from "./errors";
 
-// In-memory sliding-window limiter. Adequate for a single instance and local mode; the state is
-// not shared across instances, so a multi-instance deployment needs throttling at the proxy or
-// load balancer as well.
+import { isProd, isPublicUrl } from "./config";
+import { sharedHit, purgeThrottleBuckets } from "./throttle-store";
+export const sharedLimits = () =>
+  isProd() || isPublicUrl() || process.env.RATE_LIMIT_STORE === "postgres" || !!process.env.RENDER_EXTERNAL_URL;
+export const cleanupLimits = () => (sharedLimits() ? purgeThrottleBuckets() : 0);
+function checkRetry(retry) {
+  if (retry)
+    throw new AppError("RATE_LIMITED", `Too many requests. Try again in ${retry}s.`, 429, { retryAfter: retry });
+}
+// Offline development and synchronous unit tests use the local store.
 const buckets = globalThis.__annsetuBuckets || (globalThis.__annsetuBuckets = new Map());
 
 export function rateLimit(key, limit, windowMs) {
+  if (sharedLimits()) return sharedHit("take", "rate:" + key, limit, windowMs).then(checkRetry);
   const now = Date.now();
   const arr = (buckets.get(key) || []).filter((t) => now - t < windowMs);
   if (arr.length >= limit) {
@@ -38,6 +46,7 @@ export function resetRateLimits() {
 const failures = globalThis.__annsetuFailures || (globalThis.__annsetuFailures = new Map());
 
 export function assertNotLocked(key, limit, windowMs) {
+  if (sharedLimits()) return sharedHit("check", "fail:" + key, limit, windowMs).then(checkRetry);
   const now = Date.now();
   const arr = (failures.get(key) || []).filter((t) => now - t < windowMs);
   failures.set(key, arr);
@@ -48,12 +57,14 @@ export function assertNotLocked(key, limit, windowMs) {
     });
   }
 }
-export function recordFailure(key) {
+export function recordFailure(key, limit = 10, windowMs = 900000) {
+  if (sharedLimits()) return sharedHit("failure", "fail:" + key, limit, windowMs);
   const arr = failures.get(key) || [];
   arr.push(Date.now());
   failures.set(key, arr);
   if (failures.size > 5000) for (const [k, v] of failures) if (!v.length) failures.delete(k);
 }
 export function clearFailures(key) {
+  if (sharedLimits()) return sharedHit("clear", "fail:" + key);
   failures.delete(key);
 }

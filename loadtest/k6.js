@@ -4,8 +4,9 @@
 //   k6 run -e BASE_URL=https://staging.example -e PASSWORD=... loadtest/k6.js
 //
 // Scenarios (VUs): browse 15, donors 10, NGOs 10, volunteers 10, one-tap 5 (only with LINKS).
-// Each VU signs in as its own account, so per-user rate limits apply as in real use.
+// Authenticate each fixture once. Explicit per-role cookies keep handovers isolated.
 import http from "k6/http";
+import exec from "k6/execution";
 import { check, group, sleep } from "k6";
 import { Counter, Trend } from "k6/metrics";
 import { SharedArray } from "k6/data";
@@ -37,24 +38,33 @@ export const options = {
     http_req_failed: ["rate<0.02"],
     "http_req_duration{kind:read}": ["p(95)<800"],
     "http_req_duration{kind:write}": ["p(95)<1500"],
+    rescues_completed: ["count>0"],
     checks: ["rate>0.98"],
   },
 };
 
 const json = { "Content-Type": "application/json", Origin: BASE };
-const jar = {};
-function session(role) {
+export function setup() {
+  const sessions = {};
+  if (__ENV.LINKS && !links.length) throw Error("No offers for one-tap scenario");
+  for (const role of ["donor", "ngo", "volunteer"])
+    for (const email of users[role]) {
+      const res = http.post(`${BASE}/api/auth/login`, JSON.stringify({ email, password: PASSWORD }), {
+        headers: json,
+        jar: new http.CookieJar(),
+        tags: { kind: "write", name: "login" },
+      });
+      const cookie = res.cookies.annsetu_session?.[0]?.value;
+      if (!check(res, { "signed in": (r) => r.status === 200 && !!cookie })) throw Error("Fixture sign-in failed");
+      sessions[email] = { headers: { ...json, Cookie: `annsetu_session=${cookie}` } };
+    }
+  return sessions;
+}
+function session(role, sessions) {
   const list = users[role];
-  const email = list[(__VU - 1) % list.length];
-  if (jar[email]) return jar[email];
-  const res = http.post(`${BASE}/api/auth/login`, JSON.stringify({ email, password: PASSWORD }), {
-    headers: json,
-    tags: { kind: "write", name: "login" },
-  });
-  check(res, { "signed in": (r) => r.status === 200 });
-  const cookie = res.cookies.annsetu_session?.[0]?.value;
-  jar[email] = { headers: { ...json, Cookie: `annsetu_session=${cookie}` } };
-  return jar[email];
+  // VU numbers are global across scenarios. Round-robin within each role so
+  // worker allocation cannot accidentally double one donor's request budget.
+  return sessions[list[exec.scenario.iterationInTest % list.length]];
 }
 const get = (s, path, name) => http.get(`${BASE}/api${path}`, { headers: s.headers, tags: { kind: "read", name } });
 const post = (s, path, body, name) =>
@@ -64,9 +74,9 @@ const post = (s, path, body, name) =>
   });
 const iso = (mins) => new Date(Date.now() + mins * 60000).toISOString();
 
-export function browse() {
+export function browse(sessions) {
   const role = ["donor", "ngo", "volunteer"][__ITER % 3];
-  const s = session(role);
+  const s = session(role, sessions);
   group("browse", () => {
     for (const [p, n] of [
       ["/auth/me", "me"],
@@ -81,8 +91,8 @@ export function browse() {
   sleep(2 + Math.random() * 3);
 }
 
-export function donor() {
-  const s = session("donor");
+export function donor(sessions) {
+  const s = session("donor", sessions);
   group("create donation", () => {
     const res = post(
       s,
@@ -114,8 +124,8 @@ export function donor() {
 }
 
 // Deliveries are confirmed by the volunteer scenario using this NGO's session (sessionFor).
-export function ngo() {
-  const s = session("ngo");
+export function ngo(sessions) {
+  const s = session("ngo", sessions);
   group("review and accept", () => {
     const list = get(s, "/allocations?states=RESERVED&limit=10", "proposals");
     check(list, { "proposals ok": (r) => r.status === 200 });
@@ -131,8 +141,8 @@ export function ngo() {
 // Plays a full handover for allocations assigned to this volunteer: the donor's pickup code
 // (fetched with the donor's session, as if shown on the donor's screen), transit, arrival,
 // and the recipient confirming with the volunteer's delivery code.
-export function volunteer() {
-  const v = session("volunteer");
+export function volunteer(sessions) {
+  const v = session("volunteer", sessions);
   const mine =
     get(
       v,
@@ -146,8 +156,8 @@ export function volunteer() {
     return;
   }
   const a = mine[0];
-  const donorSession = sessionFor("donor", a.donor?.name);
-  const ngoSession = sessionFor("ngo", a.recipient?.name);
+  const donorSession = sessionFor(sessions, "donor", a.donor?.name);
+  const ngoSession = sessionFor(sessions, "ngo", a.recipient?.name);
   if (!donorSession || !ngoSession) {
     sleep(3);
     return;
@@ -155,15 +165,21 @@ export function volunteer() {
   const t0 = Date.now();
   if (a.state === "VOLUNTEER_ASSIGNED") {
     const code = get(donorSession, `/allocations/${a.id}/code?kind=pickup`, "pickup_code").json("code");
+    check(code, { "pickup code": Boolean });
     check(post(v, `/allocations/${a.id}/actions`, { action: "pickup", code, collectedMeals: a.meals }, "pickup"), {
       "pickup confirmed": (r) => r.status === 200 || r.status === 409,
     });
   } else if (a.state === "PICKUP_CONFIRMED") {
-    post(v, `/allocations/${a.id}/actions`, { action: "transit" }, "transit");
+    check(post(v, `/allocations/${a.id}/actions`, { action: "transit" }, "transit"), {
+      transit: (r) => [200, 409].includes(r.status),
+    });
   } else if (a.state === "IN_TRANSIT") {
-    post(v, `/allocations/${a.id}/actions`, { action: "arrive" }, "arrive");
+    check(post(v, `/allocations/${a.id}/actions`, { action: "arrive" }, "arrive"), {
+      arrive: (r) => [200, 409].includes(r.status),
+    });
   } else if (a.state === "HANDOVER_PENDING") {
     const code = get(v, `/allocations/${a.id}/code?kind=delivery`, "delivery_code").json("code");
+    check(code, { "delivery code": Boolean });
     const res = post(
       ngoSession,
       `/allocations/${a.id}/actions`,
@@ -179,24 +195,17 @@ export function volunteer() {
 
 // The load-test organisations are named "Load test donor N" / "Load test ngo N" and own
 // donorN@ / ngoN@ accounts, so the counterpart's session can be found from the name.
-function sessionFor(role, name) {
+function sessionFor(sessions, role, name) {
   const m = /Load test \w+ (\d+)/.exec(name || "");
   if (!m) return null;
   const email = `${role}${m[1]}@loadtest.annsetu.invalid`;
-  if (jar[email]) return jar[email];
-  const res = http.post(`${BASE}/api/auth/login`, JSON.stringify({ email, password: PASSWORD }), {
-    headers: json,
-    tags: { kind: "write", name: "login" },
-  });
-  if (res.status !== 200) return null;
-  jar[email] = { headers: { ...json, Cookie: `annsetu_session=${res.cookies.annsetu_session[0].value}` } };
-  return jar[email];
+  return sessions[email];
 }
 
 // One-tap accept links, as an NGO would open them from WhatsApp: no session needed.
 export function onetap() {
   if (!links.length) return;
-  const token = links[(__VU * 20 + __ITER) % links.length];
+  const token = links[exec.scenario.iterationInTest % links.length];
   const view = http.get(`${BASE}/api/a/${token}`, { headers: json, tags: { kind: "read", name: "onetap_view" } });
   check(view, { "link opens (or already used)": (r) => [200, 409, 410].includes(r.status) });
   if (view.status === 200) {
