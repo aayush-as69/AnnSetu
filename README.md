@@ -210,12 +210,12 @@ What comes next, including the AWS services above, is in [docs/ROADMAP.md](docs/
 
 ## Team Startend
 
-| Member | GitHub |
-| --- | --- |
-| Divyansh Pandey (team leader) | [@pandeyji0070](https://github.com/pandeyji0070) |
-| Aayush Singh | [@aayush-as69](https://github.com/aayush-as69) |
-| Bhavya Gupta | [@guptabhavyaa1112-ctrl](https://github.com/guptabhavyaa1112-ctrl) |
-| Divyaa Mohan | [@DivsAndDigits](https://github.com/DivsAndDigits) |
+| Member | Role | GitHub |
+| --- | --- | --- |
+| Divyansh Pandey (team leader) | Frontend and UI/UX | [@pandeyji0070](https://github.com/pandeyji0070) |
+| Aayush Singh | Backend and infrastructure | [@aayush-as69](https://github.com/aayush-as69) |
+| Bhavya Gupta | Research | [@guptabhavyaa1112-ctrl](https://github.com/guptabhavyaa1112-ctrl) |
+| Divyaa Mohan | Testing and QA | [@DivsAndDigits](https://github.com/DivsAndDigits) |
 
 ---
 
