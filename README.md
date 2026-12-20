@@ -14,6 +14,8 @@
 
 ### [▶ Live demo: annsetu-winterhacks.onrender.com](https://annsetu-winterhacks.onrender.com)
 
+Also served through the AWS front door: [Amazon API Gateway (ap-south-1)](https://ruaueur4vc.execute-api.ap-south-1.amazonaws.com/demo)
+
 <sub>Hosted on Render's free tier, so the first visit can take about a minute to wake up. No account needed: choose <b>Live demo</b> to explore any role on fictional data.</sub>
 
 Built by **Team Startend** for **Winter Hacks** (Bharat Builds Tour, WeMakeDevs × AWS Builder Center), December 17–20, 2026.
@@ -108,7 +110,9 @@ flowchart LR
     JOBS[Scheduled jobs<br/>expiry, reassignment,<br/>alerts, statements]
     MSG[Email / WhatsApp]
 
-    D & N & V & A --> UI --> API
+    GW[Amazon API Gateway<br/>ap-south-1]
+
+    D & N & V & A --> GW --> UI --> API
     API --> ENG
     API --> LC --> DB
     API -- "photos and documents<br/>(PutObject)" --> S3
@@ -121,17 +125,18 @@ The engine in `src/lib/engine` is pure logic, so the home-page simulator in the 
 
 ## How we use AWS
 
-Honest status as of submission. The Next.js app and its PostgreSQL database run on Render, and the [live demo](https://annsetu-winterhacks.onrender.com) is served from there.
+Honest status as of submission. The Next.js app and its PostgreSQL database run on Render as the origin. Amazon API Gateway is the AWS front door in front of it.
 
 **In use**
 
+- **Amazon API Gateway (HTTP API), ap-south-1.** The live app is reachable through API Gateway at [ruaueur4vc.execute-api.ap-south-1.amazonaws.com/demo](https://ruaueur4vc.execute-api.ap-south-1.amazonaws.com/demo), which proxies every request to the Render origin. Sign-in and all demo actions work through it. The app accepts the gateway host through `ALLOWED_HOSTS`.
 - **Amazon S3 for evidence uploads.** Food photos and partner verification documents are stored in a private bucket in **ap-south-1 (Mumbai)**, written with `@aws-sdk/client-s3` (`src/server/storage.js`). Nothing in the bucket is public. After a permission check the app hands out a short-lived (5 minute) SigV4 presigned GET URL. The live demo runs with `STORAGE_DRIVER=s3`, through a dedicated IAM user whose policy allows only object read, write and delete on that bucket.
 - **AWS SAM and CloudFormation.** [`infra/template.yaml`](infra/template.yaml) is deployed as the CloudFormation stack `annsetu` in ap-south-1 (15 resources).
 - **AWS CLI for database backups.** `scripts/backup.sh` runs `pg_dump | gzip`, uploads with `aws s3 cp` and keeps the newest 14 copies with `aws s3 ls` and `aws s3 rm`.
 
 **Provisioned by the stack, not yet wired into the live app**
 
-The same stack creates an API Gateway HTTP API that proxies to the Render service (pages load through it, but the app's origin check does not accept that host yet, so sign-in and demo actions need the Render URL), a scheduled Lambda (calls the app's sweep endpoint), an EventBridge bus, a Step Functions workflow, an SNS topic, a Cognito user pool, a DynamoDB table, a Secrets Manager secret and CloudWatch logs and alarms. The app has adapters for EventBridge, Step Functions and SNS (`src/server/aws.js`), switched on by the settings in [`infra/README.md`](infra/README.md). The live demo does not set them yet, so rescue events still flow through PostgreSQL, and PostgreSQL sessions remain the source of truth instead of Cognito and DynamoDB.
+The same stack also creates a scheduled Lambda (calls the app's sweep endpoint), an EventBridge bus, a Step Functions workflow, an SNS topic, a Cognito user pool, a DynamoDB table, a Secrets Manager secret and CloudWatch logs and alarms. The app has adapters for EventBridge, Step Functions and SNS (`src/server/aws.js`), switched on by the settings in [`infra/README.md`](infra/README.md). The live demo does not set them yet, so rescue events still flow through PostgreSQL, and PostgreSQL sessions remain the source of truth instead of Cognito and DynamoDB.
 
 **Designed only**
 
@@ -171,6 +176,7 @@ Copy `.env.example` for the full, commented list. The ones that matter most:
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string. |
 | `APP_URL` | Public base URL, used in links inside alerts. |
+| `ALLOWED_HOSTS` | Extra public hosts that front the app, such as an API Gateway URL (comma separated). |
 | `TOKEN_SECRET` | HMAC secret for pickup and delivery codes (32+ characters in production). |
 | `INTERNAL_CRON_SECRET` | Shared secret for the scheduled job endpoints. Required on a public `APP_URL`. |
 | `TRUSTED_PROXY_COUNT` | `1` behind Render, Vercel or a load balancer; `0` on your own machine. |

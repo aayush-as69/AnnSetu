@@ -84,7 +84,7 @@ Distances are **estimates**: haversine × 1.35 circuity at 22 km/h. “Routing u
 `GET /api/stream` (Server-Sent Events) polls the latest transition ID every 3 s per connection and emits `change`; clients invalidate their TanStack Query cache. Map data also auto-refreshes every 15 s and shows its age.
 
 
-The AWS deployment design (SAM template, Lambda, EventBridge, Step Functions, SNS, Bedrock, Cognito, DynamoDB) is in [`infra/`](../infra/README.md). It is deployed as the CloudFormation stack `annsetu` in ap-south-1. The live demo runs on Render and stores evidence in Amazon S3. The stack's API Gateway proxies to Render, but the app does not yet accept that host for sign-in and actions. The EventBridge, Step Functions and SNS adapters are not switched on in the live app yet, and Bedrock is designed only.
+The AWS deployment design (SAM template, Lambda, EventBridge, Step Functions, SNS, Bedrock, Cognito, DynamoDB) is in [`infra/`](../infra/README.md). It is deployed as the CloudFormation stack `annsetu` in ap-south-1. The live app runs on Render as the origin, is served through the stack's API Gateway (`ALLOWED_HOSTS` lets the cross-origin check accept the gateway host), and stores evidence in Amazon S3. The EventBridge, Step Functions and SNS adapters are not switched on in the live app yet, and Bedrock is designed only.
 
 ## Design decisions
 
