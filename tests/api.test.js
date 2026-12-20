@@ -31,7 +31,8 @@ const call = async (path, { method = "GET", body, cookie, headers = {} } = {}) =
   } catch {}
   return { status: res.status, json, cookie: setCookie ? setCookie.split(";")[0] : null, res };
 };
-const demo = async (role) => (await call("/demo/enter", { method: "POST", body: { role } })).cookie;
+// Each new demo visitor gets a private world; pass an existing demo cookie to switch roles in it.
+const demo = async (role, cookie) => (await call("/demo/enter", { method: "POST", body: { role }, cookie })).cookie;
 const t = (name, fn) =>
   it(name, async (ctx) => {
     if (!up) return ctx.skip();
@@ -362,8 +363,9 @@ describe("HTTP API", () => {
     ).toBe(403);
   });
   t("map redacts precise locations for non-admin roles", async () => {
-    const admin = await call("/map", { cookie: await demo("admin") });
-    const ngo = await call("/map", { cookie: await demo("ngo") });
+    const adminCookie = await demo("admin");
+    const admin = await call("/map", { cookie: adminCookie });
+    const ngo = await call("/map", { cookie: await demo("ngo", adminCookie) }); // same world
     const a = admin.json.markers.find((m) => m.type === "ngo"),
       n = ngo.json.markers.find((m) => m.id === a.id);
     expect(String(n.lat).split(".")[1].length).toBeLessThanOrEqual(2);

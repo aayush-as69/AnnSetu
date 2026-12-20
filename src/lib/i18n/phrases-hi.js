@@ -195,8 +195,4 @@ export const phrases = {
   "Clear safety holds": "सुरक्षा रोक निपटाएँ",
   "Food that failed a check waits here for a decision.": "जाँच में विफल भोजन यहाँ निर्णय की प्रतीक्षा करता है।",
   "Donate this again": "यह दान फिर से करें",
-  "Contribution certificate": "योगदान प्रमाणपत्र",
-  "A PDF of your verified deliveries and meals, for college service hours or your CV.":
-    "आपकी सत्यापित डिलीवरी और भोजन की पीडीएफ़, कॉलेज सेवा घंटों या सीवी के लिए।",
-  "Download certificate": "प्रमाणपत्र डाउनलोड करें",
 };

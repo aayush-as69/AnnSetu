@@ -2,7 +2,7 @@
 import { Cover } from "../Overview";
 import { Scanner } from "../Tools";
 import { useState } from "react";
-import { T, useT } from "../Language";
+import { useT } from "../Language";
 import { UploadField } from "../UploadField";
 import Link from "next/link";
 import { Download, Navigation } from "lucide-react";
@@ -57,16 +57,12 @@ export function VolDashboard() {
         </div>
         <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
-            <h2 className="font-extrabold text-forest">
-              <T>Contribution certificate</T>
-            </h2>
-            <p className="text-[15px] text-charcoal-70">
-              <T>A PDF of your verified deliveries and meals, for college service hours or your CV.</T>
-            </p>
+            <h2 className="font-extrabold text-forest">{t("volunteer.home.certificate")}</h2>
+            <p className="text-[15px] text-charcoal-70">{t("volunteer.home.certificateSub")}</p>
           </div>
           <a className="btn btn-ghost" href="/api/volunteer/certificate" download>
             <Download size={17} aria-hidden="true" />
-            <T>Download certificate</T>
+            {t("volunteer.home.certificateDownload")}
           </a>
         </Card>
         <Card className="space-y-4 p-5">

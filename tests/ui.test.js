@@ -382,7 +382,7 @@ describe("landing performance budget", () => {
     // evidence (verification documents and upload previews).
     expect(imgTags.sort()).toEqual([
       "src/components/UploadField.jsx",
-      "src/components/views/admin.jsx",
+      "src/components/views/admin-verification.jsx",
       "src/components/views/shared.jsx",
     ]);
     expect(fs.readFileSync("next.config.mjs", "utf8")).toMatch(/image\/avif/);
