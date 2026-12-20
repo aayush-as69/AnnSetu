@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { Sparkles, Upload } from "lucide-react";
 import { api, useAction, useQ, toLocalInput } from "@/lib/api";
 import { uploadFile } from "@/lib/upload";
-import { Btn, Card, Field, Input, Notice, PageHeader, Pill, Select, Textarea } from "../ui";
+import { Btn, Card, Field, Input, Loading, Notice, PageHeader, Pill, Select, Textarea } from "../ui";
 import { VerificationBanner, useProfile } from "./shared";
 
 const STEPS = [
@@ -41,7 +41,34 @@ const DEFAULT_HOURS = { hot_held: 4, ambient: 2, refrigerated: 12 };
 const uploadPhoto = (file, onProgress) =>
   uploadFile(file, { purpose: "donation_photo", onProgress }).then((r) => r.key);
 
-export function CreateDonation() {
+// Fields worth copying when a kitchen repeats a past donation. Times, photo and the pickup pin
+// are left fresh: they describe this batch, not the last one.
+const fromTemplate = (d) =>
+  d
+    ? {
+        title: d.title || "",
+        mealsTotal: d.mealsTotal || 50,
+        weightKg: d.weightKg ?? "",
+        storage: d.storage || "hot_held",
+        tempC: d.tempC ?? "",
+        packaging: d.packaging || "covered_containers",
+        dietary: d.dietary || "veg",
+        allergens: (d.allergens || []).join(", "),
+        noAllergens: Array.isArray(d.allergens) && d.allergens.length === 0,
+        itemsDescription: d.itemsDescription || "",
+        ...(d.branchId ? { branchId: d.branchId } : {}),
+      }
+    : {};
+
+// /donor/new/<donation id> starts the form from that donation.
+export function CreateDonation({ fromId }) {
+  const { data, error } = useQ(fromId ? `/donations/${fromId}` : null, { refetch: false, enabled: !!fromId });
+  if (fromId && error) return <Notice tone="bad">{error.message}</Notice>;
+  if (fromId && !data) return <Loading />;
+  return <DonationForm key={fromId || "new"} template={data?.donation} />;
+}
+
+function DonationForm({ template }) {
   const router = useRouter();
   const { run, busy, fieldErrors } = useAction();
   const { data: prof } = useProfile();
@@ -66,6 +93,10 @@ export function CreateDonation() {
       pickupUntil: toLocalInput(new Date(now.getTime() + 90 * 60000)),
       itemsDescription: "",
       photoKey: null,
+      ...fromTemplate(template),
+      ...(template?.storage
+        ? { useByAt: toLocalInput(new Date(now.getTime() + (DEFAULT_HOURS[template.storage] || 4) * 3600000)) }
+        : {}),
     };
   });
   const [pin, setPin] = useState({});
@@ -178,7 +209,11 @@ export function CreateDonation() {
     <>
       <PageHeader
         title="Create a donation"
-        sub="Three short steps. Anything you leave out puts the donation on hold until you add it."
+        sub={
+          template
+            ? `Started from “${template.title}”. Check the quantity and times: they are set for this batch, not copied.`
+            : "Three short steps. Anything you leave out puts the donation on hold until you add it."
+        }
       />
       <div className="space-y-6">
         <VerificationBanner status={prof?.org?.verification} />

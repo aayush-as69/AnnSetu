@@ -1,8 +1,23 @@
 "use client";
 // Tracking one donation: its allocations, handovers, codes and disputes.
+import { T } from "@/components/Language";
 import { useState } from "react";
 import { useAction, useQ, fmtDateTime, toLocalInput } from "@/lib/api";
-import { useReasonSheet, Btn, Card, Empty, Field, Input, Loading, Notice, PageHeader, Pill, Select, Stat } from "../ui";
+import {
+  useReasonSheet,
+  Btn,
+  LinkBtn,
+  Card,
+  Empty,
+  Field,
+  Input,
+  Loading,
+  Notice,
+  PageHeader,
+  Pill,
+  Select,
+  Stat,
+} from "../ui";
 import { AllocationCard, CodeBox, Timeline } from "./shared";
 
 const CHECK_LABEL = { pass: "Passed", fail: "Failed", missing: "Missing", review: "Needs review" };
@@ -36,6 +51,11 @@ export function Tracking({ id }) {
         actions={
           <>
             <Pill state={d.state} />
+            {d.state !== "DRAFT" && (
+              <LinkBtn href={`/donor/new/${d.id}`} variant="ghost" size="sm">
+                <T>Donate this again</T>
+              </LinkBtn>
+            )}
             {[
               "DRAFT",
               "ELIGIBLE",

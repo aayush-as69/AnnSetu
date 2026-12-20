@@ -10,7 +10,7 @@ const R = {
   donor: {
     kitchens: () => <Kitchens />,
     "": () => <D.DonorDashboard />,
-    new: () => <D.CreateDonation />,
+    new: (id) => <D.CreateDonation fromId={id} />,
     active: () => <D.DonationList scope="active" />,
     history: () => <D.DonationList scope="history" />,
     impact: () => <D.ImpactReports />,
