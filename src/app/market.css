@@ -1,5 +1,7 @@
 :root {
-  --hot: #fc8019;
+  /* --hot is the text and button orange: deep enough for 4.5:1 with white (WCAG AA).
+     --spice keeps the bright brand orange for decoration such as the logo tile. */
+  --hot: #b84a00;
   --spice: #fc8019;
   --peach: #fff0e5;
   --ink: #24232b;
@@ -69,7 +71,7 @@ main :is(h1, h2, h3).text-forest,
 }
 .btn-primary:hover:not(:disabled),
 .demo-cover .btn-accent:hover:not(:disabled) {
-  background: #d85d00;
+  background: #9f3f00;
 }
 .btn-ghost {
   border-color: #dddade;
@@ -540,7 +542,9 @@ html:not([data-demo="on"]) a:is([href="/demo"], [href="/map"], [href="/rescue-de
 
 /* Public experience: bold orange, warm white, generous spacing. */
 :root {
-  --hot: #fc8019;
+  /* --hot is the text and button orange: deep enough for 4.5:1 with white (WCAG AA).
+     --spice keeps the bright brand orange for decoration such as the logo tile. */
+  --hot: #b84a00;
   --spice: #fc8019;
   --peach: #fff0e5;
   --ink: #29231f;
@@ -647,7 +651,7 @@ body {
   color: #74695f;
 }
 .path-grid svg {
-  background: var(--hot);
+  background: var(--spice);
   color: #2b190d;
 }
 .meal-banner,
