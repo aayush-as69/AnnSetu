@@ -131,7 +131,7 @@ Honest status as of submission. The Next.js app and its PostgreSQL database run 
 
 **Provisioned by the stack, not yet wired into the live app**
 
-The same stack creates an API Gateway HTTP API that proxies to the Render service (pages load through it, but the app\'s origin check does not accept that host yet, so sign-in and demo actions need the Render URL), a scheduled Lambda (calls the app's sweep endpoint), an EventBridge bus, a Step Functions workflow, an SNS topic, a Cognito user pool, a DynamoDB table, a Secrets Manager secret and CloudWatch logs and alarms. The app has adapters for EventBridge, Step Functions and SNS (`src/server/aws.js`), switched on by the settings in [`infra/README.md`](infra/README.md). The live demo does not set them yet, so rescue events still flow through PostgreSQL, and PostgreSQL sessions remain the source of truth instead of Cognito and DynamoDB.
+The same stack creates an API Gateway HTTP API that proxies to the Render service (pages load through it, but the app's origin check does not accept that host yet, so sign-in and demo actions need the Render URL), a scheduled Lambda (calls the app's sweep endpoint), an EventBridge bus, a Step Functions workflow, an SNS topic, a Cognito user pool, a DynamoDB table, a Secrets Manager secret and CloudWatch logs and alarms. The app has adapters for EventBridge, Step Functions and SNS (`src/server/aws.js`), switched on by the settings in [`infra/README.md`](infra/README.md). The live demo does not set them yet, so rescue events still flow through PostgreSQL, and PostgreSQL sessions remain the source of truth instead of Cognito and DynamoDB.
 
 **Designed only**
 
