@@ -1,7 +1,7 @@
 // Scheduling regressions: a statement email retried after a transient failure, an NGO closed
 // between two service windows, overnight windows kept apart across midnight, and live dispatch
 // requiring approval of the exact policy.
-import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+import { it, expect, beforeEach, afterAll, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";

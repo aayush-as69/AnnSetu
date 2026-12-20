@@ -2,7 +2,7 @@
 import "leaflet/dist/leaflet.css"; // PickupPoint needs it on pages without the map views (e.g. /report)
 import { T, useT, useLang } from "@/components/Language";
 import { useRef, useState, useEffect } from "react";
-import { api, useQ, useAction } from "@/lib/api";
+import { useQ, useAction } from "@/lib/api";
 import { NCR_AREAS } from "@/lib/areas";
 import { qrCode } from "@/lib/qr";
 import { Btn, Card, Select, Input, Field, PageHeader } from "./ui";

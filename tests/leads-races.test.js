@@ -1,7 +1,7 @@
 // Quick-report races: two admins converting the same report leave one draft, and an invitation
 // code claims the converted donor exactly once without approving it.
 import { eq } from "drizzle-orm";
-import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { it, expect, beforeEach, afterAll } from "vitest";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { makeCtx } from "@/server/core";

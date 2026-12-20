@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bell, LogOut, Menu, X } from "lucide-react";
 import { api, useQ, fmtTime } from "@/lib/api";
-import { Logo, Btn, cn, useReasonSheet } from "./ui";
+import { Logo, cn, useReasonSheet } from "./ui";
 
 import {
   LayoutDashboard,

@@ -4,7 +4,7 @@ import { db } from "@/db";
 import * as s from "@/db/schema";
 import * as R from "@/server/rescue";
 import * as auth from "@/server/auth";
-import { preflightToken, issueToken, deriveCode, recordTransition, withIdempotency, idempotent } from "@/server/core";
+import { preflightToken, recordTransition, withIdempotency, idempotent } from "@/server/core";
 import { getMetrics } from "@/server/analytics";
 import { listAllocations, listDonations, mapData, nearbyForVolunteer } from "@/server/queries";
 import { resetRateLimits } from "@/server/ratelimit";

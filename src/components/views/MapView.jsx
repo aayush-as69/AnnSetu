@@ -7,7 +7,7 @@ import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import { Search, List, MapIcon } from "lucide-react";
 import { useQ, fmtTime } from "@/lib/api";
 import { NCR_AREAS } from "@/lib/areas";
-import { Btn, Card, Pill, Notice, cn } from "../ui";
+import { Btn, Card, Notice, cn } from "../ui";
 
 const safe = (x) =>
   String(x ?? "")
@@ -40,7 +40,7 @@ const ROUTE_STATUS = {
 export const routeStatus = (s) => ROUTE_STATUS[s] || "In progress";
 
 export default function MapView({ height = 560, endpoint = "/map" }) {
-  const { data, error, dataUpdatedAt, refetch } = useQ(endpoint, { refetch: 60000 });
+  const { data, error, refetch } = useQ(endpoint, { refetch: 60000 });
   const clock = useNow(5000);
   const el = useRef(null);
   const state = useRef({});

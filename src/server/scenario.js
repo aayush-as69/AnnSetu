@@ -1,6 +1,6 @@
 // "The 10 PM Wedding Rescue" — deterministic, resettable demonstration. The orchestrator calls the
 // SAME service functions as real users; it only supplies the actors (labelled demo-orchestrator).
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { makeCtx, getFlags, setSetting, getPolicy } from "./core";

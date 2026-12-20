@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { PAGES } from "@/lib/content";
 import { LinkBtn } from "@/components/ui";
 

@@ -178,7 +178,7 @@ export async function runMatching(ctx, donationId, opts = {}) {
       0,
       ...volunteers.filter((v) => v.verification === "verified" && v.available && !v.busy).map((v) => v.capacityMeals),
     );
-    const { plan, unallocated } = planAllocation(d.mealsAvailable, ranked, { maxVehicle: maxVehicle || Infinity });
+    const { plan } = planAllocation(d.mealsAvailable, ranked, { maxVehicle: maxVehicle || Infinity });
 
     // Reserve in org-id order (consistent lock ordering avoids deadlocks between donations).
     const ordered = [...plan].sort((a, b) => (a.orgId < b.orgId ? -1 : a.orgId > b.orgId ? 1 : a.part - b.part));
