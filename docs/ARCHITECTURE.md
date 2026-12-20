@@ -36,12 +36,13 @@ flowchart LR
 ## Layers
 
 - `src/lib/engine/` — **pure, deterministic** logic shared by server and browser: `policy.js` (screening), `matching.js` (constraints → weighted scoring → planning, volunteer ranking), `statemachine.js` (transition tables, donation-state derivation), `geo.js` (distance, ETA, IST hours).
-- `src/server/rescue.js` — orchestration. Every inventory move happens in a DB transaction with row locks (`SELECT … FOR UPDATE`) **and** conditional updates (`UPDATE … WHERE meals_available >= n`), backed by `CHECK` constraints (`meals_available >= 0`, `demand_meals >= 0`, `capacity_remaining >= 0`).
+- `src/server/rescue.js` — orchestration, the public entry point for `src/server/lifecycle/` (one file per stage: `donations`, `matching`, `assignment`, `handover`, `disputes`, `profiles`, `sweep`, with locks and shared state lists in `common`). Every inventory move happens in a DB transaction with row locks (`SELECT … FOR UPDATE`) **and** conditional updates (`UPDATE … WHERE meals_available >= n`), backed by `CHECK` constraints (`meals_available >= 0`, `demand_meals >= 0`, `capacity_remaining >= 0`).
 - `src/server/core.js` — audit, validated transitions, verification tokens, idempotency, policy/flags.
-- `src/server/routes.js` — the whole REST API: roles per route, Zod schemas, CSRF origin check, rate limits, idempotency keys.
+- `src/server/routes.js` — the REST dispatcher: roles per route, CSRF origin check, rate limits, idempotency keys, error mapping. The routes themselves live in `src/server/http/` by area (`account`, `demo`, `donations`, `allocations`, `insights`, `admin`, `evidence`, `system`), with Zod schemas and cookie/body helpers in `http/shared.js`.
 - `src/server/queries.js` — read side with ownership and **location redaction**.
 - `src/server/analytics.js` — metrics computed from records (pure `computeMetrics`).
-- `src/server/demo.js`, `scenario.js` — isolated demo seed and the scripted rescue.
+- `src/server/demo.js`, `scenario.js` — the demo seed and the scripted rescue. Each demo visitor gets a private copy of the seeded world (mode `demo-<id>`), expired after `DEMO_WORLD_TTL_HOURS` and capped at `DEMO_MAX_WORLDS`.
+- `src/components/views/` — one file per screen for each role (`donor-create`, `donor-tracking`, `admin-verification`, …); `donor.jsx`, `admin.jsx`, `ngo.jsx` and `volunteer.jsx` re-export them for `ViewRouter`.
 
 ## State machine
 

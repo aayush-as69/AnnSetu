@@ -6,6 +6,18 @@ This is a local hackathon build. Use fictional data for demonstrations. Software
 
 See [release checks and operating procedures](docs/RELEASE.md) before deployment.
 
+## What it does
+
+| Who | What they can do |
+| --- | --- |
+| **Donor** (restaurant, banquet hall, caterer) | Offer surplus food in three steps, by typing or speaking in English or Hindi; repeat a past donation in one click; follow each portion to a shelter; download delivery receipts, a monthly CSR statement and impact reports; manage several kitchens. |
+| **NGO / shelter** | Set today's need, serving hours and capacity (or a weekly recurring need); accept or decline each offer before a volunteer is sent; confirm delivery with a one-time code or QR and record any rejected meals; see history and a demand estimate. |
+| **Volunteer** | Set vehicle, capacity and availability; take nearby pickups or be assigned automatically; verify pickup and delivery with codes at both ends; track reliability and verified meals; download a contribution certificate. |
+| **Operator (admin)** | Live operations map; approve partner documents; clear safety holds and disputes; quick reports from people without accounts; contact messages; analytics, audit log and system health. |
+| **Anyone** | Report surplus food without an account, browse the public map, try the matching simulator on the home page, or explore the demo in any role. |
+
+Under the hood: food-safety screening against FSSAI-style rules, explainable matching (need, distance, time left, capacity, dietary and packaging fit), row-locked inventory so meals are never promised twice, realtime updates, scheduled sweeps for expiry and reassignment, a Hindi switch for the main screens, and verified-only impact numbers. See [features and recent improvements](docs/IMPROVEMENTS.md) and the [roadmap](docs/ROADMAP.md).
+
 ## Run locally with Docker Desktop
 
 From the extracted directory, run `docker compose up --build`. Open [the demo](http://localhost:3000/demo) once the app is ready. The Compose file provides PostgreSQL, schema setup, the app and three scheduled workers. Keep this local setup on your own machine. Its credentials are development defaults.
@@ -30,7 +42,7 @@ Password reset links go by email. To see them on screen while developing on your
 
 ## Before you put it online
 
-Local mode is meant for your own machine. To host the demo publicly, follow [Public demo deployment](docs/DEPLOY_DEMO_BUSINESS.md#public-demo-deployment): set `APP_URL` to the public address, real `TOKEN_SECRET` and `INTERNAL_CRON_SECRET` values (the server will not start without them on a public address) and `TRUSTED_PROXY_COUNT=1` behind a hosting proxy. The demo is one shared fictional world: everyone sees the same records, and **Reset demo** resets it for everyone. For a real service, use [the production setup](docs/DEPLOY_DEMO_BUSINESS.md#production-container).
+Local mode is meant for your own machine. To host the demo publicly, follow [Public demo deployment](docs/DEPLOY_DEMO_BUSINESS.md#public-demo-deployment): set `APP_URL` to the public address, real `TOKEN_SECRET` and `INTERNAL_CRON_SECRET` values (the server will not start without them on a public address) and `TRUSTED_PROXY_COUNT=1` behind a hosting proxy. Each demo visitor gets a private copy of the fictional world, so **Reset demo** and everything else they do affects only their copy. For a real service, use [the production setup](docs/DEPLOY_DEMO_BUSINESS.md#production-container).
 
 ## Try the merged experience
 
@@ -54,5 +66,12 @@ A database created earlier with `npm run db:push` has the tables but no migratio
 - See [V3 configuration and limits](docs/V3.md), [verification](docs/TESTING.md), [API](docs/API.md) and [security](docs/SECURITY_AND_SAFETY.md).
 
 ## Project structure
+
+- `src/app` — pages (App Router): public site in `(site)`, sign-in in `(auth)`, role workspaces in `(app)`, REST entry in `api`.
+- `src/components/views` — one file per screen for each role.
+- `src/server/http` — REST routes by area; `src/server/routes.js` dispatches them.
+- `src/server/lifecycle` — the rescue lifecycle by stage; `src/server/rescue.js` is its entry point.
+- `src/lib/engine` — pure screening, matching and state-machine logic shared by server and browser.
+- `src/db/schema.js` and `drizzle/` — schema and migrations. `tests/` — Vitest suites; `scripts/ui-check.mjs` — browser checks.
 
 The Next.js App Router application uses JavaScript and JSX, Drizzle, PostgreSQL, Leaflet and Tailwind. The merged landing experience lives in src/app/(site) and src/components/Story.jsx. Server policy, the matching engine, role workspaces, reporting, audits, tests and jobs use Version B as their foundation. Version A supplied the landing layout, lifecycle, role showcase and the approach to orchestration. Public and guided maps use B’s shared map renderer and data model. Local photos come from the Pexels references in Version B (6646987, 6995247 and 36766850).
