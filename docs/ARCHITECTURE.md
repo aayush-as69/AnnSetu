@@ -21,7 +21,7 @@ flowchart LR
   UI <-- SSE --- SSE --> PG
 ```
 
-### Planned AWS mapping (IaC authored, not deployed)
+### AWS mapping (SAM stack deployed in ap-south-1)
 
 ```mermaid
 flowchart LR
@@ -84,7 +84,7 @@ Distances are **estimates**: haversine × 1.35 circuity at 22 km/h. “Routing u
 `GET /api/stream` (Server-Sent Events) polls the latest transition ID every 3 s per connection and emits `change`; clients invalidate their TanStack Query cache. Map data also auto-refreshes every 15 s and shows its age.
 
 
-The AWS deployment design (SAM template, Lambda, EventBridge, Step Functions, SNS, Bedrock, Cognito, DynamoDB) is in [`infra/`](../infra/README.md). It is optional and not deployed. Amazon S3 evidence storage is the AWS service in use today.
+The AWS deployment design (SAM template, Lambda, EventBridge, Step Functions, SNS, Bedrock, Cognito, DynamoDB) is in [`infra/`](../infra/README.md). It is deployed as the CloudFormation stack `annsetu` in ap-south-1. Live traffic goes through its API Gateway to the app on Render, and evidence is stored in Amazon S3. The EventBridge, Step Functions and SNS adapters are not switched on in the live app yet, and Bedrock is designed only.
 
 ## Design decisions
 

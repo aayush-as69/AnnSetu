@@ -71,7 +71,7 @@ always shows the shared world.
 
 **AWS**: evidence storage can use Amazon S3 today (`STORAGE_DRIVER=s3`, see
 [configuration](CONFIGURATION.md)). The SAM template and Lambda design in
-[`infra/`](../infra/README.md) are optional and not deployed.
+[`infra/`](../infra/README.md) are deployed as the CloudFormation stack `annsetu` in ap-south-1.
 
 ## AWS cost considerations (estimates, not quotes)
 

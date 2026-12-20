@@ -17,7 +17,7 @@ AnnSetu is a hackathon-stage prototype. This is the order we would take it towar
 - **More languages** after Hindi (Punjabi, Bengali) through the same phrase tables.
 - **Partner API** so caterers' order systems can create donations directly.
 
-- **Deploy the AWS design.** The SAM template in [`infra/`](../infra/README.md) (API Gateway, Lambda schedule, EventBridge, Step Functions, SNS, Bedrock for drafting donations from free text) is written and covered by mocked tests, but not deployed.
+- **Wire the live app into the AWS stack.** The SAM template in [`infra/`](../infra/README.md) is deployed as the CloudFormation stack `annsetu` in ap-south-1, and the app already goes through its API Gateway. Next: point the app at the EventBridge bus, Step Functions workflow and SNS topic, move sign-in to Cognito, and turn on Bedrock for drafting donations from free text.
 
 ## Known limits today
 
