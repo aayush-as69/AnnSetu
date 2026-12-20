@@ -1,5 +1,7 @@
 # AnnSetu V3 · अन्नसेतु
 
+For the optional AWS providers on this branch, see [AWS recovery and configuration](infra/README.md).
+
 Coordinate surplus meal pickups across Greater Noida and Delhi NCR. A donor registers a batch, the engine screens it and proposes recipient allocations, and a volunteer confirms each handover. Only recipient-confirmed meals count towards verified impact.
 
 Built by **Team Startend** for **Winter Hacks** (Bharat Builds Tour, WeMakeDevs × AWS Builder Center), December 17–20, 2026.
