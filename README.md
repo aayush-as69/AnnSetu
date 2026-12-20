@@ -1,92 +1,224 @@
-# AnnSetu V3 · अन्नसेतु
+<div align="center">
 
-For the optional AWS providers on this branch, see [AWS recovery and configuration](infra/README.md).
+# AnnSetu · अन्नसेतु
 
-Coordinate surplus meal pickups across Greater Noida and Delhi NCR. A donor registers a batch, the engine screens it and proposes recipient allocations, and a volunteer confirms each handover. Only recipient-confirmed meals count towards verified impact.
+**Get tonight's leftover wedding feast to a shelter before it spoils: matched, routed and verified at both handovers.**
+
+[![CI](https://github.com/aayush-as69/AnnSetu/actions/workflows/ci.yml/badge.svg)](https://github.com/aayush-as69/AnnSetu/actions/workflows/ci.yml)
+![Tests](https://img.shields.io/badge/tests-250%20passing-2ea44f)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
+![Node](https://img.shields.io/badge/Node-22.13%2B-339933?logo=nodedotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle-4169E1?logo=postgresql&logoColor=white)
+![Amazon S3](https://img.shields.io/badge/Amazon%20S3-ap--south--1-FF9900?logo=amazons3&logoColor=white)
+![Winter Hacks](https://img.shields.io/badge/Winter%20Hacks-WeMakeDevs%20%C3%97%20AWS-1f6feb)
 
 Built by **Team Startend** for **Winter Hacks** (Bharat Builds Tour, WeMakeDevs × AWS Builder Center), December 17–20, 2026.
 
-This is a hackathon build. Use fictional data for demonstrations. Software screening does not certify that food is safe.
+</div>
 
-See [release checks and operating procedures](docs/RELEASE.md) before deployment.
+---
 
-## What it does
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/landing.jpg" alt="AnnSetu home page with the 10 PM Wedding Rescue demo card" width="100%">
+</p>
+
+| Donor: create a donation (type or speak, English or Hindi) | NGO: accept or reject a proposed allocation |
+| --- | --- |
+| ![Donor create donation](docs/screenshots/donor-new-donation.jpg) | ![NGO allocation review](docs/screenshots/ngo-review.jpg) |
+| **Operator: verified-only analytics** | **Volunteer: active pickup on mobile** |
+| ![Admin analytics](docs/screenshots/admin-analytics.jpg) | <img src="docs/screenshots/volunteer-mission-mobile.jpg" alt="Volunteer active pickup" width="300"> |
+
+Every screen above runs on fictional demo data. Open `/demo` on a running instance to explore any role without an account.
+
+## The problem
+
+Indian weddings and banquets cook for the guest list they hoped for, not the one that showed up. When the hall closes at 10 PM, trays of good food are thrown out within the hour, while shelters a few kilometres away are short of dinner. The food exists and the need exists. What is missing is a fast, trustworthy way to split one batch across several recipients, find someone to carry it, and prove it actually arrived.
+
+**Who it is for**
+
+- **Donors**: banquet halls, caterers, restaurants and hotels with surplus food.
+- **NGOs and shelters**: night shelters, orphanages and community kitchens that can use it tonight.
+- **Volunteers**: people with a bike or car who can do a pickup nearby.
+- **Operators**: the team that verifies partners, clears safety holds and watches the network.
+
+## The 10 PM Wedding Rescue
+
+Winter is wedding season in North India, and it is also when night shelters fill up. The built-in demo plays out that exact evening:
+
+1. At 10 PM a banquet hall in Knowledge Park III, Greater Noida reports **150 vegetarian meals**, hot, by voice or text.
+2. The screening engine checks food type, temperature and time since cooking against FSSAI-style rules and sets a use-by time.
+3. The matching engine splits the batch: **90 meals to Shelter A and 60 to Shelter B**, scored on need, distance, time left, capacity, diet and packaging fit, with the reasons shown.
+4. Each shelter accepts or declines before any volunteer is sent. Meals are row-locked so they are never promised twice.
+5. A volunteer picks up with a one-time code from the donor and delivers with a code or QR from the shelter.
+6. Only meals the recipient confirms count towards impact. Rejected meals are recorded, not hidden.
+
+Choose **Run 10 PM Wedding Rescue** on the home page, or **Start the guided scenario** in the demo, to run it step by step. **Run everything** completes the whole flow in one request.
+
+## Features
 
 | Who | What they can do |
 | --- | --- |
-| **Donor** (restaurant, banquet hall, caterer) | Offer surplus food in three steps, by typing or speaking in English or Hindi; repeat a past donation in one click; follow each portion to a shelter; download delivery receipts, a monthly CSR statement and impact reports; manage several kitchens. |
-| **NGO / shelter** | Set today's need, serving hours and capacity (or a weekly recurring need); accept or decline each offer before a volunteer is sent; confirm delivery with a one-time code or QR and record any rejected meals; see history and a demand estimate. |
-| **Volunteer** | Set vehicle, capacity and availability; take nearby pickups or be assigned automatically; verify pickup and delivery with codes at both ends; track reliability and verified meals; download a contribution certificate. |
-| **Operator (admin)** | Live operations map; approve partner documents; clear safety holds and disputes; quick reports from people without accounts; contact messages; analytics, audit log and system health. |
-| **Anyone** | Report surplus food without an account, browse the public map, try the matching simulator on the home page, or explore the demo in any role. |
+| **Donor** | Offer surplus food in three steps, by typing or speaking in English or Hindi; "Donate this again" in one click; follow each portion to a shelter; download delivery receipts, a monthly CSR statement and impact reports; manage several kitchens. |
+| **NGO / shelter** | Set today's need, serving hours and capacity (or a weekly recurring need); accept or decline each offer before a volunteer is sent; confirm delivery with a one-time code or QR and record rejected meals; see history and a demand estimate. |
+| **Volunteer** | Set vehicle, capacity and availability; take nearby pickups or be assigned automatically; verify pickup and delivery with codes at both ends; track reliability and verified meals; download a contribution certificate PDF. |
+| **Operator** | Live operations map; approve partner documents; clear safety holds and disputes; quick reports from people without accounts; analytics, audit log and system health. |
+| **Anyone** | Report surplus without an account, browse the public map, try the matching simulator on the home page, or explore a private copy of the demo in any role. |
 
-Under the hood: food-safety screening against FSSAI-style rules, explainable matching (need, distance, time left, capacity, dietary and packaging fit), row-locked inventory so meals are never promised twice, realtime updates, scheduled sweeps for expiry and reassignment, a Hindi switch for the main screens, and verified-only impact numbers. See [features and recent improvements](docs/IMPROVEMENTS.md) and the [roadmap](docs/ROADMAP.md).
+Under the hood: explainable matching, food-safety screening, row-locked inventory, realtime updates, scheduled sweeps for expiry and reassignment, a Hindi switch for the main screens, a "Start here" checklist on every dashboard, per-client rate limits, and verified-only impact numbers. See [features and recent improvements](docs/IMPROVEMENTS.md).
 
-## Run locally with Docker Desktop
+## Tech stack
 
-From the extracted directory, run `docker compose up --build`. Open [the demo](http://localhost:3000/demo) once the app is ready. The Compose file provides PostgreSQL, schema setup, the app and three scheduled workers. Keep this local setup on your own machine. Its credentials are development defaults.
+| Layer | Technology |
+| --- | --- |
+| App | Next.js 16 (App Router), React 19, JavaScript/JSX, Tailwind CSS 4 |
+| Data | PostgreSQL, Drizzle ORM with versioned SQL migrations |
+| Maps and media | Leaflet with marker clustering, QR codes (qrcode, jsQR), PDFKit for receipts and certificates |
+| Validation and data fetching | Zod, TanStack Query |
+| Cloud | Amazon S3 (`@aws-sdk/client-s3`), AWS CLI for backups |
+| Messaging (optional) | SMTP email via Nodemailer, WhatsApp Cloud API templates |
+| Quality | Vitest, Playwright with axe-core page checks, ESLint, Prettier, GitHub Actions CI |
+| Run | Docker and Docker Compose, or plain Node 22.13+ |
 
-## Run locally with PowerShell
+## Architecture
 
-Use Node 22.13+ or 24, npm and an empty PostgreSQL database. Copy the example once. Edit DATABASE_URL to point at your own development database before starting schema setup.
+```mermaid
+flowchart LR
+    subgraph Users
+        D[Donor]
+        N[NGO / shelter]
+        V[Volunteer]
+        A[Operator]
+    end
 
-```powershell
-Copy-Item .env.example .env
-notepad .env
-npm ci
-npm run db:migrate
-npm run seed:demo
-npm run build
-npm start
+    subgraph App["Next.js app (App Router)"]
+        UI[Role dashboards<br/>English / Hindi]
+        API[REST routes<br/>src/server/http]
+        ENG[Engine<br/>screening, matching,<br/>state machine]
+        LC[Rescue lifecycle<br/>allocate, pickup, deliver]
+    end
+
+    DB[(PostgreSQL<br/>Drizzle)]
+    S3[(Amazon S3<br/>ap-south-1<br/>evidence bucket)]
+    JOBS[Scheduled jobs<br/>expiry, reassignment,<br/>alerts, statements]
+    MSG[Email / WhatsApp]
+
+    D & N & V & A --> UI --> API
+    API --> ENG
+    API --> LC --> DB
+    API -- "photos and documents<br/>(PutObject)" --> S3
+    API -- "5-minute signed GET URL<br/>after permission check" --> UI
+    JOBS --> API
+    LC --> MSG
 ```
 
-Open [AnnSetu](http://localhost:3000). Use `npm run dev` for development. The seed command resets fictional demo records and sessions. Never run the test suite against a real deployment.
+The engine in `src/lib/engine` is pure logic, so the home-page simulator in the browser and the server use the same screening and matching code.
 
-Password reset links go by email. To see them on screen while developing on your own machine, set `DEV_RESET_LINKS=true`; this works only for requests to `localhost` and never in production.
+## How we use AWS
 
-## Before you put it online
+Honest status as of submission:
 
-Local mode is meant for your own machine. To host the demo publicly, follow [Public demo deployment](docs/DEPLOY_DEMO_BUSINESS.md#public-demo-deployment): set `APP_URL` to the public address, real `TOKEN_SECRET` and `INTERNAL_CRON_SECRET` values (the server will not start without them on a public address) and `TRUSTED_PROXY_COUNT=1` behind a hosting proxy. Each demo visitor gets a private copy of the fictional world, so **Reset demo** and everything else they do affects only their copy. For a real service, use [the production setup](docs/DEPLOY_DEMO_BUSINESS.md#production-container).
+**Live in this build**
 
-## Try the merged experience
+- **Amazon S3 for evidence uploads.** Food photos and partner verification documents are stored in a private bucket in **ap-south-1 (Mumbai)**, written with `@aws-sdk/client-s3` (`src/server/storage.js`). Nothing in the bucket is public. After a permission check the app hands out a short-lived (5 minute) SigV4 presigned GET URL. Turn it on with `STORAGE_DRIVER=s3`. The bucket is reached by a dedicated IAM user whose policy allows only object read, write and delete on that bucket, and an upload from the running app has been verified landing in it.
+- **AWS CLI for database backups.** `scripts/backup.sh` runs `pg_dump | gzip`, uploads with `aws s3 cp` and keeps the newest 14 copies with `aws s3 ls` and `aws s3 rm`.
 
-1. On the home page, try the lifecycle, allocation simulator and role tabs. The simulator uses the same matching and screening functions as the backend.
-2. Open **Live demo**, choose **Start the guided scenario** and run each step in order. After allocation, check the map for the 90 and 60 meal routes. Simulate cancellation before pickup. Complete delivery to see verified totals. **Run everything** runs the whole flow in one request. Completed routes leave the active map.
-3. Switch to **Donor**. Open **Kitchens**, add a second kitchen and download a closed-month CSR PDF. Choose the new location under **Create donation**. Dictate “150 vegetarian meals, hot, 65 degrees” or “१५० थाली शाकाहारी गर्म भोजन”. Extract fields and check them before submission.
-4. Switch to the NGO dashboard for the demand estimate. The donor dashboard shows offered surplus. Use **हिन्दी** to switch key controls and the guided steps.
-5. For manual handover, open separate browser profiles for donor, volunteer and NGO. The volunteer scans the donor QR at pickup. The recipient scans the volunteer QR on delivery. Check quantities before confirming. Six-digit codes work without the camera.
+**Designed, not deployed**
 
-## Database migrations
+[`infra/`](infra/README.md) holds an AWS SAM template and optional provider adapters for API Gateway, Lambda, EventBridge, Step Functions, SNS, Amazon Bedrock (draft donation fields from free text), Cognito, DynamoDB, Secrets Manager and CloudWatch. These are covered by mocked tests only. They have not been deployed, and the app runs fully without them.
 
-The schema lives in `src/db/schema.js`; versioned SQL migrations live in `drizzle/` and are applied with `npm run db:migrate` (Compose and CI do this automatically). After changing the schema, run `npm run db:generate` and commit the new file in `drizzle/`.
+## Quick start
 
-A database created earlier with `npm run db:push` has the tables but no migration history. Run `npm run db:push` once to add the foreign keys (it stops and names the row if orphan records block one), then `npm run db:migrate -- --adopt-push-db`. For disposable demo data you can instead drop and recreate the database.
+### Docker (fastest)
 
-## Test and operate
+```bash
+git clone https://github.com/aayush-as69/AnnSetu.git
+cd AnnSetu
+docker compose up --build
+```
 
-- After building, run `npm run test:full` with a disposable database and port 3100 free. It starts a local Next server, checks health, runs Vitest and stops the server.
-- Use the three independent schedules in Compose. Run `npm run jobs` for a manual pass across all live tasks. For a manual demo sweep use `npm run jobs -- demo`.
-- Use `npm run create-admin` with ADMIN_EMAIL and ADMIN_PASSWORD in your environment to provision a live administrator.
-- See [V3 configuration and limits](docs/V3.md), [verification](docs/TESTING.md), [API](docs/API.md) and [security](docs/SECURITY_AND_SAFETY.md).
+Open <http://localhost:3000/demo>. Compose starts PostgreSQL, applies migrations, runs the app and three scheduled workers. Its credentials are development defaults for your own machine only.
+
+### Node
+
+Needs Node 22.13+ (or 24), npm and an empty PostgreSQL database.
+
+```bash
+cp .env.example .env        # then set DATABASE_URL
+npm ci
+npm run db:migrate
+npm run seed:demo           # fictional demo data
+npm run dev                 # or: npm run build && npm start
+```
+
+On Windows PowerShell use `Copy-Item .env.example .env` for the first line.
+
+## Environment variables
+
+Copy `.env.example` for the full, commented list. The ones that matter most:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string. |
+| `APP_URL` | Public base URL, used in links inside alerts. |
+| `TOKEN_SECRET` | HMAC secret for pickup and delivery codes (32+ characters in production). |
+| `INTERNAL_CRON_SECRET` | Shared secret for the scheduled job endpoints. Required on a public `APP_URL`. |
+| `TRUSTED_PROXY_COUNT` | `1` behind Render, Vercel or a load balancer; `0` on your own machine. |
+| `DEMO_ENABLED`, `DEMO_PER_VISITOR` | Demo mode, and a private demo copy per visitor (expires after `DEMO_WORLD_TTL_HOURS`, at most `DEMO_MAX_WORLDS`). |
+| `STORAGE_DRIVER` | `local` (default, files in `.data/evidence`) or `s3`. |
+| `S3_BUCKET` | Bucket name, for example `annsetu-evidence-<account-id>`. |
+| `S3_REGION` | `ap-south-1` for our AWS bucket (`auto` for Cloudflare R2). |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Credentials of an IAM user scoped to the bucket. Needed to sign URLs. |
+| `S3_ENDPOINT` | Leave empty for AWS. Set it only for S3-compatible stores such as R2 or MinIO. |
+| `SMTP_*`, `MAIL_FROM` | Email for password reset and alerts (required in production). |
+| `WHATSAPP_*` | Optional WhatsApp Cloud API alerts to people who opted in. |
+
+Never commit `.env`. To host a public demo, follow [Public demo deployment](docs/DEPLOY_DEMO_BUSINESS.md#public-demo-deployment).
+
+## Tests
+
+**250 tests across 27 files pass in CI**, plus 54 browser page checks with no failures or page errors.
+
+```bash
+npm run lint
+npm test               # Vitest; needs a disposable PostgreSQL database
+npm run test:full      # after a build: starts a server on port 3100, checks health, runs Vitest
+npm run test:ui        # Playwright + axe-core page checks
+```
+
+Never run the test suite against a real deployment. See [verification](docs/TESTING.md).
 
 ## Project structure
 
-- `src/app` — pages (App Router): public site in `(site)`, sign-in in `(auth)`, role workspaces in `(app)`, REST entry in `api`.
-- `src/components/views` — one file per screen for each role.
-- `src/server/http` — REST routes by area; `src/server/routes.js` dispatches them.
-- `src/server/lifecycle` — the rescue lifecycle by stage; `src/server/rescue.js` is its entry point.
-- `src/lib/engine` — pure screening, matching and state-machine logic shared by server and browser.
-- `src/db/schema.js` and `drizzle/` — schema and migrations. `tests/` — Vitest suites; `scripts/ui-check.mjs` — browser checks.
+```
+src/app               pages: public site (site), sign-in (auth), role workspaces (app), REST entry (api)
+src/components/views  one file per screen for each role
+src/server/http       REST routes by area, dispatched from src/server/routes.js
+src/server/lifecycle  the rescue lifecycle by stage, entry point src/server/rescue.js
+src/lib/engine        pure screening, matching and state-machine logic (server and browser)
+src/db, drizzle/      schema and versioned migrations
+tests/                Vitest suites; scripts/ui-check.mjs runs the browser checks
+infra/                AWS SAM template and Lambda (designed, not deployed)
+```
 
-The Next.js App Router application uses JavaScript and JSX, Drizzle, PostgreSQL, Leaflet and Tailwind. The merged landing experience lives in src/app/(site) and src/components/Story.jsx. Server policy, the matching engine, role workspaces, reporting, audits, tests and jobs use Version B as their foundation. Version A supplied the landing layout, lifecycle, role showcase and the approach to orchestration. Public and guided maps use B’s shared map renderer and data model. Local photos come from the Pexels references in Version B (6646987, 6995247 and 36766850).
+More: [architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [configuration and limits](docs/V3.md) · [security and safety](docs/SECURITY_AND_SAFETY.md) · [release checks](docs/RELEASE.md) · [limitations](docs/LIMITATIONS.md)
+
+## Roadmap
+
+What comes next, including the AWS services above, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Team Startend
 
-| Name | Role |
+| Member | GitHub |
 | --- | --- |
-| Divyansh Pandey | Team leader |
-| Aayush Singh | Team member |
-| Bhavya Gupta | Team member |
-| Divyaa Mohan | Team member |
+| Divyansh Pandey (team leader) | [@pandeyji0070](https://github.com/pandeyji0070) |
+| Aayush Singh | [@aayush-as69](https://github.com/aayush-as69) |
+| Bhavya Gupta | [@guptabhavyaa1112-ctrl](https://github.com/guptabhavyaa1112-ctrl) |
+| Divyaa Mohan | [@DivsAndDigits](https://github.com/DivsAndDigits) |
 
-Made for Winter Hacks, Bharat Builds Tour by WeMakeDevs in collaboration with AWS Builder Center. Questions or feedback: open an issue on [aayush-as69/AnnSetu](https://github.com/aayush-as69/AnnSetu/issues).
+---
+
+This is a hackathon build. Use fictional data for demonstrations. Software screening does not certify that food is safe.
+
+Made for Winter Hacks, Bharat Builds Tour by WeMakeDevs in collaboration with AWS Builder Center. Questions or feedback: [open an issue](https://github.com/aayush-as69/AnnSetu/issues).
