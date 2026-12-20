@@ -12,6 +12,10 @@
 ![Amazon S3](https://img.shields.io/badge/Amazon%20S3-ap--south--1-FF9900?logo=amazons3&logoColor=white)
 ![Winter Hacks](https://img.shields.io/badge/Winter%20Hacks-WeMakeDevs%20%C3%97%20AWS-1f6feb)
 
+### [▶ Live demo: annsetu-winterhacks.onrender.com](https://annsetu-winterhacks.onrender.com)
+
+<sub>Hosted on Render's free tier, so the first visit can take about a minute to wake up. No account needed: choose <b>Live demo</b> to explore any role on fictional data.</sub>
+
 Built by **Team Startend** for **Winter Hacks** (Bharat Builds Tour, WeMakeDevs × AWS Builder Center), December 17–20, 2026.
 
 </div>
@@ -30,7 +34,7 @@ Built by **Team Startend** for **Winter Hacks** (Bharat Builds Tour, WeMakeDevs 
 | **Operator: verified-only analytics** | **Volunteer: active pickup on mobile** |
 | ![Admin analytics](docs/screenshots/admin-analytics.jpg) | <img src="docs/screenshots/volunteer-mission-mobile.jpg" alt="Volunteer active pickup" width="300"> |
 
-Every screen above runs on fictional demo data. Open `/demo` on a running instance to explore any role without an account.
+Every screen above runs on fictional demo data. Try it yourself at [annsetu-winterhacks.onrender.com/demo](https://annsetu-winterhacks.onrender.com/demo) (allow about a minute for the free-tier server to wake up).
 
 ## The problem
 
