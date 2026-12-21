@@ -5,23 +5,142 @@ import MapView from "./MapView";
 import Link from "next/link";
 import { api, useQ } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import { Btn, Card, Notice, PageHeader, Pill } from "../ui";
 
+// Plain-language titles for the nine scenario actions, in the order run_all uses.
 const STEPS = [
-  ["register", "1–2. Register & screen", "Create the 150-meal donation and run the configured screening checks."],
-  ["preview", "3–4. Find & explain matches", "Rank eligible recipients and show why others are excluded (read-only)."],
-  ["allocate", "5. Allocate atomically", "Reserve 90 and 60 meals with conditional writes."],
-  ["accept", "Recipients accept", "Both shelters confirm inside their acceptance window."],
-  ["assign", "6–7. Assign volunteers", "Pick feasible volunteers by range, capacity and reliability."],
-  [
-    "cancel",
-    "8–10. Volunteer cancels",
-    "Simulate a cancellation; the engine finds a replacement and rechecks feasibility.",
-  ],
-  ["pickup", "11a. Verify pickup", "Donor code + volunteer count; dispatch gate re-checked."],
-  ["deliver", "11b. Verify delivery", "Recipients enter the volunteer's code and record accepted/rejected."],
-  ["impact", "12. Impact", "Update verified impact from the records."],
+  ["register", "Register the food", "The banquet lists 150 vegetarian meals and the safety checks run."],
+  ["preview", "Find shelters", "Rank the shelters that can take the food and show why others can't."],
+  ["allocate", "Split the meals", "Reserve 90 meals for Shelter A and 60 for Shelter B, with no double booking."],
+  ["accept", "Shelters accept", "Both shelters confirm before their acceptance window closes."],
+  ["assign", "Assign volunteers", "Pick volunteers by distance, vehicle space and reliability."],
+  ["cancel", "A volunteer drops out", "Simulate a cancellation and watch a replacement get found."],
+  ["pickup", "Check the pickup", "The donor's code and the volunteer's count confirm what left the venue."],
+  ["deliver", "Check the delivery", "Shelters enter the volunteer's code and record what they accepted."],
+  ["impact", "See the impact", "Totals update from verified deliveries only."],
 ];
+const PAST_PICKUP = ["HANDOVER_PENDING", "DELIVERED", "COMPLETED", "FAILED", "REJECTED"];
+const PAST_DELIVERY = ["DELIVERED", "COMPLETED", "FAILED", "REJECTED"];
+
+// What the server state proves is done. Steps it cannot see (preview, cancel, impact) come from
+// the runs made in this browser, and any later step being done implies the earlier ones are too.
+function stepsDone(status, ran) {
+  const a = status?.allocations || [];
+  const all = (f) => a.length > 0 && a.every(f);
+  const seen = {
+    register: !!status?.started,
+    allocate: a.length > 0,
+    accept: all((x) => x.accepted),
+    assign: all((x) => x.volunteer),
+    pickup: all((x) => PAST_PICKUP.includes(x.state)),
+    deliver: all((x) => PAST_DELIVERY.includes(x.state) || x.acceptedMeals != null),
+  };
+  let last = -1;
+  STEPS.forEach(([k], i) => {
+    if (seen[k] || ran.includes(k)) last = i;
+  });
+  return last + 1;
+}
+
+const RAN_KEY = "annsetu-rescue-steps";
+function readRan() {
+  try {
+    return JSON.parse(sessionStorage.getItem(RAN_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function GuidedSteps({ status, ran, busy, run }) {
+  const done = stepsDone(status, ran);
+  const finished = done === STEPS.length;
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-extrabold text-forest">
+          <T>Guided steps</T>
+        </h2>
+        <p className="tabular text-sm font-semibold text-charcoal-70">
+          {done} / {STEPS.length} <T>done</T>
+        </p>
+      </div>
+      <div
+        className="mt-3 h-1.5 overflow-hidden rounded-full bg-ivory-200"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={STEPS.length}
+        aria-valuenow={done}
+        aria-label="Guided steps progress"
+      >
+        <div
+          className="h-full rounded-full bg-marigold transition-[width] duration-300"
+          style={{ width: `${(done / STEPS.length) * 100}%` }}
+        />
+      </div>
+      <ol className="mt-4">
+        {STEPS.map(([k, t, d], i) => {
+          const state = i < done ? "done" : i === done ? "next" : "later";
+          const last = i === STEPS.length - 1;
+          return (
+            <li key={k} className="relative flex gap-3" aria-current={state === "next" ? "step" : undefined}>
+              {!last && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-[13px] top-7 bottom-0 w-0.5 ${i < done ? "bg-forest" : "bg-ivory-300"}`}
+                />
+              )}
+              <span
+                aria-hidden="true"
+                className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-extrabold tabular ${
+                  state === "done"
+                    ? "bg-forest text-white"
+                    : state === "next"
+                      ? "bg-marigold text-forest-900 ring-4 ring-marigold-100"
+                      : "border-2 border-ivory-300 bg-white text-charcoal-70"
+                }`}
+              >
+                {state === "done" ? <Check size={15} strokeWidth={3} /> : i + 1}
+              </span>
+              <div className={`min-w-0 flex-1 ${last ? "" : "pb-4"}`}>
+                <p
+                  className={`pt-0.5 leading-snug ${
+                    state === "next" ? "font-extrabold text-charcoal" : "font-semibold text-charcoal-70"
+                  }`}
+                >
+                  <span className="sr-only">{state === "done" ? "Done: " : state === "next" ? "Next: " : ""}</span>
+                  <T>{t}</T>
+                </p>
+                {state === "next" && (
+                  <>
+                    <p className="mt-1 text-sm text-charcoal-70">
+                      <T>{d}</T>
+                    </p>
+                    <Btn size="sm" className="mt-3" disabled={!!busy} onClick={() => run(k)}>
+                      {busy === k ? (
+                        "Running…"
+                      ) : (
+                        <>
+                          <T>Run step</T> {i + 1}
+                        </>
+                      )}
+                    </Btn>
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {finished && (
+        <p className="mt-4 rounded-lg bg-forest-50 px-3 py-2 text-sm font-semibold text-forest">
+          <T>Rescue complete. Reset the demo to run it again.</T>
+        </p>
+      )}
+    </Card>
+  );
+}
+
 const SIMS = [
   ["sim:volunteer_cancel", "Volunteer cancellation"],
   ["sim:recipient_reject", "Recipient rejection"],
@@ -37,11 +156,23 @@ export default function RescueDemo() {
   const { data: status, refetch } = useQ("/demo/scenario", { refetch: 6000 });
   const [log, setLog] = useState([]);
   const [busy, setBusy] = useState(null);
+  // Steps run in this tab, per scenario donation, kept across reloads (the server can't see them all).
+  const [ranBy, setRanBy] = useState(readRan);
+  const ran = ranBy[status?.donationId] || [];
+  const markRan = (id, keys) =>
+    setRanBy((all) => {
+      const next = { [id]: [...new Set([...(all[id] || []), ...keys])] };
+      try {
+        sessionStorage.setItem(RAN_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   const run = async (action) => {
     setBusy(action);
     try {
       const r = await api("/demo/scenario", { method: "POST", body: { action } });
       setLog((l) => [{ title: r.title, lines: r.lines, ok: true, at: new Date() }, ...l]);
+      if (r.status?.donationId) markRan(r.status.donationId, action === "run_all" ? STEPS.map(([k]) => k) : [action]);
     } catch (e) {
       setLog((l) => [{ title: `Blocked: ${action}`, lines: [e.message], ok: false, at: new Date() }, ...l]);
     }
@@ -53,6 +184,10 @@ export default function RescueDemo() {
     setBusy("reset");
     await api("/demo/reset", { method: "POST" });
     setLog([]);
+    setRanBy({});
+    try {
+      sessionStorage.removeItem(RAN_KEY);
+    } catch {}
     setBusy(null);
     refetch();
     qc.invalidateQueries();
@@ -81,26 +216,7 @@ export default function RescueDemo() {
       </Notice>
       <div className="mt-6 grid gap-6 lg:grid-cols-[360px_1fr]">
         <div className="space-y-6">
-          <Card className="p-4">
-            <h2 className="mb-3 font-extrabold text-forest">
-              <T>Guided steps</T>
-            </h2>
-            <ol className="space-y-2">
-              {STEPS.map(([k, t, d]) => (
-                <li key={k} className="rounded-lg border border-ivory-300 p-3">
-                  <p className="font-bold text-forest">
-                    <T>{t}</T>
-                  </p>
-                  <p className="text-sm text-charcoal-70">
-                    <T>{d}</T>
-                  </p>
-                  <Btn size="sm" variant="ghost" className="mt-2" disabled={!!busy} onClick={() => run(k)}>
-                    {busy === k ? "Running…" : "Run step"}
-                  </Btn>
-                </li>
-              ))}
-            </ol>
-          </Card>
+          <GuidedSteps status={status} ran={ran} busy={busy} run={run} />
           <Card className="p-4">
             <h2 className="mb-1 font-extrabold text-forest">
               <T>Simulate problems</T>
@@ -121,7 +237,7 @@ export default function RescueDemo() {
               <T>Scenario state</T>
             </h2>
             {!status?.started ? (
-              <p className="text-charcoal-70">Not started. Run step 1.</p>
+              <p className="text-charcoal-70">Not started yet. Run step 1 to register the food.</p>
             ) : (
               <div className="space-y-2">
                 <p className="flex flex-wrap items-center gap-2">
