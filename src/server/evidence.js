@@ -1,13 +1,58 @@
-// Ownership and access for uploaded files. Every upload is recorded with its owner and purpose;
+// Uploaded files: type checks and private storage (local disk or an S3-compatible bucket through
+// ./storage), plus ownership and access. Every upload is recorded with its owner and purpose;
 // reading one goes through canViewEvidence, never through the storage key alone.
+import crypto from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
-import { notFound } from "./errors";
+import { AppError, notFound } from "./errors";
 import { audit } from "./core";
-import { putEvidence } from "./adapters";
-import { deleteObject } from "./storage";
+import { deleteObject, getObject, putObject } from "./storage";
 import * as q from "./queries";
+
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+const TYPE_OF = Object.fromEntries(Object.entries(EXT).map(([k, v]) => [v, k]));
+export const EVIDENCE_KEY = /^[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/;
+const ALLOWED = { "image/jpeg": [0xff, 0xd8, 0xff], "image/png": [0x89, 0x50, 0x4e, 0x47] };
+export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+
+function sniff(buf) {
+  for (const [mime, sig] of Object.entries(ALLOWED)) if (sig.every((b, i) => buf[i] === b)) return mime;
+  if (buf.length > 12 && buf.slice(0, 4).toString() === "RIFF" && buf.slice(8, 12).toString() === "WEBP")
+    return "image/webp";
+  if (buf.length > 5 && buf.slice(0, 5).toString() === "%PDF-") return "application/pdf";
+  return null;
+}
+
+// Private evidence storage through server/storage.js (local disk or an S3-compatible bucket).
+// PDFs are accepted only for verification documents (licences are often scanned to PDF).
+export async function putEvidence(buffer, declaredType, { allowPdf = false, key: fixedKey } = {}) {
+  if (buffer.length > MAX_UPLOAD_BYTES) throw new AppError("FILE_TOO_LARGE", "File must be 3 MB or smaller", 413);
+  const type = sniff(buffer);
+  const okType = type && (type !== "application/pdf" || allowPdf);
+  if (!okType || (declaredType && declaredType !== type))
+    throw new AppError(
+      "FILE_TYPE",
+      allowPdf ? "Only JPEG, PNG, WebP or PDF files are accepted" : "Only JPEG, PNG or WebP images are accepted",
+      415,
+    );
+  const ext = EXT[type];
+  const key = fixedKey || `${crypto.randomUUID()}.${ext}`;
+  await putObject(key, buffer, type);
+  return { key, type };
+}
+
+export async function getEvidence(key) {
+  if (!EVIDENCE_KEY.test(key)) throw new AppError("NOT_FOUND", "Not found", 404);
+  const type = TYPE_OF[key.split(".").pop()];
+  try {
+    return { type, body: await getObject(key) };
+  } catch {
+    throw new AppError("NOT_FOUND", "Not found", 404);
+  }
+}
+
+export const evidenceType = (key) => TYPE_OF[String(key).split(".").pop()];
 
 export const PURPOSES = ["donation_photo", "handover", "verification"];
 

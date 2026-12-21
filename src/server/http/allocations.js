@@ -7,7 +7,7 @@ import * as rescue from "../rescue";
 import * as q from "../queries";
 import * as onetap from "../onetap";
 import { ownedUpload, markAttached } from "../evidence";
-import { EVIDENCE_KEY } from "../adapters";
+import { EVIDENCE_KEY } from "../evidence";
 import { ip, ok, PUBLIC } from "./shared";
 
 const ALLOC_ACTIONS = z.discriminatedUnion("action", [

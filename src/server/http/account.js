@@ -9,7 +9,7 @@ import { logger } from "../log";
 import * as rescue from "../rescue";
 import { appUrl, emailSender, normalizePhone } from "../messaging";
 import { ownedUpload, markAttached } from "../evidence";
-import { EVIDENCE_KEY } from "../adapters";
+import { EVIDENCE_KEY } from "../evidence";
 import { DARPAN_ID } from "../verification";
 import { COOKIE, num, ip, LOCAL_HOSTS, ok, secureCookie, withCookie, PUBLIC } from "./shared";
 

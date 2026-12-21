@@ -2,10 +2,17 @@
 import { z } from "zod";
 import { AppError, notFound } from "../errors";
 import { rateLimit } from "../ratelimit";
-import { getEvidence, evidenceType, extractDonation, MAX_UPLOAD_BYTES } from "../adapters";
+import { extractDonation } from "../intake";
 import { signedUrl, storageDriver, verifyLocalSignature } from "../storage";
-import { PURPOSES, saveUpload, canViewEvidence } from "../evidence";
-import { EVIDENCE_KEY } from "../adapters";
+import {
+  PURPOSES,
+  EVIDENCE_KEY,
+  MAX_UPLOAD_BYTES,
+  canViewEvidence,
+  evidenceType,
+  getEvidence,
+  saveUpload,
+} from "../evidence";
 import { ok, PUBLIC } from "./shared";
 
 export const evidenceRoutes = [

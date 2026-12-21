@@ -11,7 +11,7 @@ import {
 import { isOpenAt, haversineKm } from "@/lib/engine/geo";
 import { computeMetrics } from "@/server/analytics";
 import { deriveCode } from "@/server/core";
-import { extractWithRules } from "@/server/adapters";
+import { extractWithRules } from "@/server/intake";
 import { redact } from "@/server/errors";
 
 const now = new Date("2026-01-10T16:30:00Z"); // 22:00 IST

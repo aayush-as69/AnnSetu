@@ -17,7 +17,7 @@ import { AppError } from "./errors";
 import { demoEnabled } from "./config";
 import { recomputeCapacity } from "./operations";
 import PDFDocument from "pdfkit";
-import { putEvidence } from "./adapters";
+import { putEvidence } from "./evidence";
 import { objectExists, deleteObject } from "./storage";
 import { WORLD_PREFIX, isDemoWorld } from "@/lib/modes";
 

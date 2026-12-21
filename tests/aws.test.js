@@ -3,7 +3,7 @@ import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { outbox } from "@/db/schema";
 import { queueTransition, flushAws, send } from "@/server/aws";
-import { extractDonation } from "@/server/adapters";
+import { extractDonation } from "@/server/intake";
 const mocks = vi.hoisted(() => ({ event: vi.fn(), workflow: vi.fn(), ai: vi.fn(), sns: vi.fn() }));
 vi.mock("@aws-sdk/client-eventbridge", async (importOriginal) => ({
   ...(await importOriginal()),

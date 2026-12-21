@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { subscriptions, organizations } from "@/db/schema";
 import { subscribe } from "@/server/integrations";
-import { extractWithRules } from "@/server/adapters";
+import { extractWithRules } from "@/server/intake";
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -28,7 +28,7 @@ it("keeps rules as default and isolates optional AWS providers", async () => {
       "@aws-sdk/client-eventbridge",
     ]),
   );
-  const { extractDonation } = await import("@/server/adapters");
+  const { extractDonation } = await import("@/server/intake");
   expect((await extractDonation("40 veg meals, hot")).source).toBe("rules");
   const src = ["src/server/extensions.js", "src/server/integrations.js", "src/components/Tools.jsx"]
     .map((f) => fs.readFileSync(f, "utf8"))
