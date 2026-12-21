@@ -1,13 +1,11 @@
 import { sql } from "drizzle-orm";
 import { db, pool } from "@/db";
 import { weekdayAverage } from "@/lib/engine/planning";
+import { istDay, istDayStart, istTime, weekdayBit } from "@/lib/engine/ist";
 
 // ---- Daily receiving capacity -------------------------------------------------------------
 // capacity_remaining = capacity_meals_per_day minus meals already committed to the recipient
 // today: allocations still in flight, plus deliveries completed since the start of the IST day.
-const IST_OFFSET_MS = 5.5 * 3600 * 1000;
-export const istDay = (now) => new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
-export const istDayStart = (now) => new Date(Date.parse(`${istDay(now)}T00:00:00Z`) - IST_OFFSET_MS);
 const IN_FLIGHT = [
   "RESERVED",
   "VOLUNTEER_ASSIGNED",
@@ -55,7 +53,6 @@ export async function resetDailyCapacity(mode, now = new Date()) {
 }
 
 // Monday = bit 0 ... Sunday = bit 6, for the IST calendar day.
-export const weekdayBit = (now) => 1 << (new Date(now.getTime() + IST_OFFSET_MS).getUTCDay() + 6) % 7;
 
 // For every NGO with at least one active recurring need: today's demand is the sum of needs
 // scheduled for today minus meals already in flight to it, the service windows preserve gaps in
@@ -69,7 +66,7 @@ export async function applyRecurringNeeds(exec, mode, now = new Date()) {
   const day = istDay(now);
   const bit = weekdayBit(now);
   const yesterday = weekdayBit(new Date(+now - 86400000));
-  const time = new Date(+now + IST_OFFSET_MS).toISOString().slice(11, 16);
+  const time = istTime(now);
   const inFlight = sql.join(
     IN_FLIGHT.map((x) => sql`${x}`),
     sql`, `,

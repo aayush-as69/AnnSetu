@@ -2,7 +2,7 @@
 import { and, eq, lt, or, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
-import { istDay } from "./operations";
+import { istDay } from "@/lib/engine/ist";
 
 export async function purgeExpiredSessions({ now = new Date(), force = false } = {}) {
   const day = istDay(now);

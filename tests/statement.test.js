@@ -5,7 +5,8 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import * as R from "@/server/rescue";
-import { statementData, statementPdf, sendMonthlyStatements, previousMonth, BASIS } from "@/server/statement";
+import { statementData, statementPdf, sendMonthlyStatements, BASIS } from "@/server/statement";
+import { previousIstMonth } from "@/lib/engine/ist";
 import { MODE, cleanTest, mkWorld, donorCtx, ngoCtx, volCtx, goodDonation } from "./helpers";
 
 beforeEach(cleanTest);
@@ -75,7 +76,7 @@ describe("monthly statement", () => {
     await db.update(s.organizations).set({ email: "csr@example.org" }).where(eq(s.organizations.id, w.donor.id));
     await setCompleted(await deliver(w, 30, 30), "2026-11-10T12:00:00+05:30");
     const send = vi.fn().mockResolvedValue();
-    expect(previousMonth(new Date("2026-11-30T19:00:00Z"))).toBe("2026-11"); // 00:30 IST on 1 Dec
+    expect(previousIstMonth(new Date("2026-11-30T19:00:00Z"))).toBe("2026-11"); // 00:30 IST on 1 Dec
     expect(await sendMonthlyStatements(MODE, { now: new Date("2026-12-02T06:00:00Z"), send })).toMatchObject({
       skipped: "not the 1st",
     });

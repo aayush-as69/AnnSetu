@@ -1,6 +1,7 @@
 import { and, eq, desc } from "drizzle-orm";
 import { z } from "zod";
-import { previousMonth, statementData, statementPdf } from "./statement";
+import { statementData, statementPdf } from "./statement";
+import { previousIstMonth } from "@/lib/engine/ist";
 import { db } from "@/db";
 import { branches as b, subscriptions as sub, monthlyReports as reports } from "@/db/schema";
 import { NCR_AREAS } from "@/lib/areas";
@@ -156,7 +157,7 @@ export const extraRoutes = [
         .parse(query.month);
       // A statement is final only once its IST month has ended; a running month would look final
       // while handovers are still being added.
-      if (month > previousMonth()) throw badRequest("Choose a month that has ended", "MONTH_OPEN");
+      if (month > previousIstMonth()) throw badRequest("Choose a month that has ended", "MONTH_OPEN");
       // Built from the completed handovers of that IST month, with the organisation's name.
       const pdf = await statementPdf(await statementData(s.mode, s.orgId, month));
       return new Response(pdf, {

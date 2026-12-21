@@ -8,17 +8,11 @@ import { notFound } from "./errors";
 import { pdfBuffer } from "./pdf";
 import { TOKENS } from "@/lib/tokens";
 import { logger } from "./log";
+import { istDayOfMonth, istMonthRange, previousIstMonth } from "@/lib/engine/ist";
 
 export const BASIS =
   "Only meals the receiving organisation confirmed with a one-time code at handover are counted. Rejected meals, failed or unverified handovers and food still on its way are left out. Meal counts are portions estimated by your kitchen.";
 
-const monthRange = (month) => {
-  const [y, m] = month.split("-").map(Number);
-  // IST calendar month as UTC instants.
-  const start = new Date(Date.UTC(y, m - 1, 1) - 5.5 * 3600e3);
-  const end = new Date(Date.UTC(y, m, 1) - 5.5 * 3600e3);
-  return { start, end };
-};
 const monthLabel = (month) =>
   new Date(`${month}-15T00:00:00Z`).toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 const istDate = (d) =>
@@ -31,20 +25,13 @@ const istDate = (d) =>
     hour12: true,
   });
 
-// Last closed IST month, e.g. on 1 Jan 2027 IST -> "2026-12".
-export function previousMonth(now = new Date()) {
-  const ist = new Date(now.getTime() + 5.5 * 3600e3);
-  const d = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - 1, 1));
-  return d.toISOString().slice(0, 7);
-}
-
 export async function statementData(mode, orgId, month) {
   const [org] = await db
     .select()
     .from(s.organizations)
     .where(and(eq(s.organizations.id, orgId), eq(s.organizations.mode, mode)));
   if (!org || org.kind !== "donor") throw notFound("Organisation");
-  const { start, end } = monthRange(month);
+  const { start, end } = istMonthRange(month);
   const rows = (
     await db.execute(sql`
     select a.completed_at as at, a.accepted_meals as meals, coalesce(b.name, 'Main kitchen') as kitchen, r.name as recipient, d.title as food
@@ -137,10 +124,9 @@ export async function sendMonthlyStatements(
   mode,
   { now = new Date(), send, catchUp = false, resendOrg, requestedMonth } = {},
 ) {
-  const istDay = new Date(now.getTime() + 5.5 * 3600e3).getUTCDate();
-  if (!catchUp && istDay !== 1) return { skipped: "not the 1st" };
-  const month = requestedMonth || previousMonth(now);
-  if (requestedMonth && (!resendOrg || !/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(month) || month > previousMonth(now)))
+  if (!catchUp && istDayOfMonth(now) !== 1) return { skipped: "not the 1st" };
+  const month = requestedMonth || previousIstMonth(now);
+  if (requestedMonth && (!resendOrg || !/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(month) || month > previousIstMonth(now)))
     throw Error("Choose a closed month and donor");
   const key = "statements_sent_month";
   const [done] = await db
@@ -148,7 +134,7 @@ export async function sendMonthlyStatements(
     .from(s.settings)
     .where(and(eq(s.settings.mode, mode), eq(s.settings.key, key)));
   if (!resendOrg && done?.value?.month === month) return { skipped: "already sent", month };
-  const { start, end } = monthRange(month);
+  const { start, end } = istMonthRange(month);
   const orgs = (
     await db.execute(sql`
     select distinct d.donor_org_id as id, coalesce(o.email, u.email) as email

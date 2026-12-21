@@ -8,6 +8,7 @@ import { and, asc, eq, inArray, like, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { roadKm, travelMinutes } from "@/lib/engine/geo";
+import { istDay } from "@/lib/engine/ist";
 import { volunteerReliability } from "@/lib/engine/matching";
 import { createSession } from "./auth";
 import { makeCtx } from "./core";
@@ -748,7 +749,7 @@ export async function seedDemo(mode = "demo") {
     Array.from({ length: 42 }, (_, i) => ({
       mode: mode,
       orgId: O.shelterA.id,
-      day: new Date(days(i + 1).getTime() + 19800000).toISOString().slice(0, 10),
+      day: istDay(days(i + 1)),
       meals: 70 + (i % 7) * 4,
     })),
   );

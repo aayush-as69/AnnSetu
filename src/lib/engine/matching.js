@@ -3,16 +3,17 @@
 // Stage 2: configurable weighted scoring of the eligible candidates.
 // Stage 3: greedy quantity planning (one-to-one, one-to-many, partial fulfilment, vehicle splits).
 import { roadKm, travelMinutes, isOpenAt, addMinutes } from "./geo";
+import { istTime, istWallClock, wallClockWeekdayBit } from "./ist";
 import { DEFAULT_POLICY } from "./policy";
 
 // Attribute a post-midnight arrival to the day the shift began.
 export function slotsAt(org, date) {
-  const local = new Date(+date + 19800000);
-  const hhmm = local.toISOString().slice(11, 16);
+  const local = istWallClock(date);
+  const hhmm = istTime(date);
   return (org.serviceWindows || []).flatMap((w) => {
     if (!isOpenAt(w.start, w.end, date)) return [];
     const start = new Date(+local - (w.end < w.start && hhmm <= w.end ? 86400000 : 0));
-    const bit = 1 << (start.getUTCDay() + 6) % 7;
+    const bit = wallClockWeekdayBit(start);
     return w.weekdays & bit ? [{ ...w, key: w.id + "@" + start.toISOString().slice(0, 10) }] : [];
   });
 }

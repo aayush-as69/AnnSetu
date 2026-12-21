@@ -8,7 +8,8 @@ import { preflightToken, recordTransition, withIdempotency, idempotent } from "@
 import { getMetrics } from "@/server/analytics";
 import { listAllocations, listDonations, mapData, nearbyForVolunteer } from "@/server/queries";
 import { resetRateLimits } from "@/server/ratelimit";
-import { resetDailyCapacity, istDay, weekdayBit } from "@/server/operations";
+import { resetDailyCapacity } from "@/server/operations";
+import { istDay, weekdayBit } from "@/lib/engine/ist";
 import { createNeed, updateNeed, deleteNeed, listNeeds } from "@/server/recurring";
 import { resolvePickup } from "@/server/extensions";
 import { saveUpload, canViewEvidence } from "@/server/evidence";

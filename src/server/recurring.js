@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { ngoRecurringNeeds as rn, organizations } from "@/db/schema";
 import { notFound } from "./errors";
 import { audit } from "./core";
-import { istDay, weekdayBit } from "./operations";
+import { istDay, weekdayBit } from "@/lib/engine/ist";
 
 // Standing NGO demand ("80 meals Mon–Sat, open 19:00–22:00"). The nightly capacity reset in
 // operations.applyRecurringNeeds turns today's active rows into demand_meals and demand_log.

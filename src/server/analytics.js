@@ -7,7 +7,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { costPerKm } from "./config";
-import { istDay, istDayStart } from "./operations";
+import { istDay, istDayBefore, istDayStart } from "@/lib/engine/ist";
 
 const RELEASED = ["CANCELLED", "REJECTED", "EXPIRED"];
 const TERMINAL = ["COMPLETED", "FAILED", "CANCELLED", "REJECTED", "EXPIRED"];
@@ -74,7 +74,7 @@ export function computeMetrics({
   const series = [];
   // Days are IST calendar days, the same calendar the monthly CSR statement uses.
   for (let i = days - 1; i >= 0; i--) {
-    const day = istDay(new Date(now.getTime() - i * 86400000));
+    const day = istDayBefore(now, i);
     const onDay = completed.filter((a) => a.completedAt && istDay(new Date(a.completedAt)) === day);
     series.push({
       day: day.slice(5),
@@ -232,7 +232,7 @@ export async function getMetrics(session, { days = 14, now = new Date() } = {}) 
   const byDay = new Map(daily.map((r) => [r.day, r]));
   const series = [];
   for (let i = days - 1; i >= 0; i--) {
-    const day = istDay(new Date(now.getTime() - i * 86400000));
+    const day = istDayBefore(now, i);
     series.push({ day: day.slice(5), accepted: byDay.get(day)?.accepted ?? 0, rescues: byDay.get(day)?.rescues ?? 0 });
   }
   const round1 = (x) => (x == null ? null : Math.round(x * 10) / 10);

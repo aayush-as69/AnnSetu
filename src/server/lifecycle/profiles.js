@@ -6,6 +6,7 @@ import { notFound, badRequest } from "../errors";
 import { audit } from "../core";
 import { orgDocPatch, volunteerDocPatch, assertDocumentReviewed } from "../verification";
 import { recomputeCapacity } from "../operations";
+import { istDay } from "@/lib/engine/ist";
 import { now, requireRole } from "./common";
 
 // ---- verification of organisations / volunteers
@@ -86,7 +87,7 @@ export async function updateNgoProfile(ctx, patch, opts = {}) {
         .values({
           orgId: o.id,
           mode: ctx.mode,
-          day: new Date(Date.now() + 19800000).toISOString().slice(0, 10),
+          day: istDay(new Date()),
           meals: set.demandMeals,
         })
         .onConflictDoUpdate({

@@ -1,4 +1,6 @@
 // Pure geo + time helpers shared by the server engine and the browser demo.
+import { istMinutesOfDay } from "./ist";
+
 const R = 6371;
 const rad = (d) => (d * Math.PI) / 180;
 
@@ -22,11 +24,6 @@ export function roadKm(aLat, aLng, bLat, bLng) {
 export function travelMinutes(km, { degraded = false, speed = URBAN_SPEED_KMH } = {}) {
   const base = (km / speed) * 60;
   return Math.max(3, Math.round(degraded ? base * DEGRADED_BUFFER : base));
-}
-
-export function istMinutesOfDay(date) {
-  const ist = new Date(date.getTime() + 5.5 * 3600 * 1000);
-  return ist.getUTCHours() * 60 + ist.getUTCMinutes();
 }
 
 const toMin = (hhmm) => {

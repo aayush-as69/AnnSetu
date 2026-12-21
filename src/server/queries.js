@@ -6,7 +6,7 @@ import { coarsen, roadKm, travelMinutes } from "@/lib/engine/geo";
 import { forbidden, notFound } from "./errors";
 import { getPolicy, getFlags } from "./core";
 import { adapters, validateConfig } from "./config";
-import { weekdayBit } from "./operations";
+import { weekdayBit } from "@/lib/engine/ist";
 
 // Opening hours for the map: every service window scheduled today (IST), in order, so a split
 // service such as "09:00-16:00, 18:00-22:00" shows both. NGOs without standing requests keep
