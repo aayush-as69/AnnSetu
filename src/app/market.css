@@ -1,19 +1,10 @@
 :root {
-  /* --hot is the text and button orange: deep enough for 4.5:1 with white (WCAG AA).
-     --spice keeps the bright brand orange for decoration such as the logo tile. */
-  --hot: #b84a00;
-  --spice: #fc8019;
-  --peach: #fff0e5;
-  --ink: #24232b;
-  --edge: #e9e7e5;
-  --color-ivory: #fffcfa;
-  --color-ivory-200: #f7f5f3;
-  --color-ivory-300: var(--edge);
-  --color-charcoal: #29282d;
-  --color-charcoal-70: #5c5a60;
-}
-body {
-  background: white;
+  /* Short names used by the public pages; all of them alias the theme tokens in globals.css. */
+  --hot: var(--color-marigold-700);
+  --spice: var(--color-marigold);
+  --peach: var(--color-marigold-100);
+  --ink: var(--color-charcoal);
+  --edge: var(--color-ivory-300);
 }
 .font-editorial,
 .serif {
@@ -57,25 +48,6 @@ main :is(h1, h2, h3).text-forest,
 .public-nav nav a:hover,
 .eyebrow {
   color: var(--hot);
-}
-.btn,
-.workspace .btn,
-.field {
-  border-radius: 12px;
-}
-.btn-primary,
-.demo-cover .btn-accent {
-  background: var(--hot);
-  color: #fff;
-  box-shadow: 0 3px 9px #fc80191c;
-}
-.btn-primary:hover:not(:disabled),
-.demo-cover .btn-accent:hover:not(:disabled) {
-  background: #9f3f00;
-}
-.btn-ghost {
-  border-color: #dddade;
-  color: var(--ink);
 }
 .market {
   position: relative;
@@ -294,18 +266,21 @@ main :is(h1, h2, h3).text-forest,
   border-radius: 17px;
   box-shadow: 0 3px 11px #2b131006;
 }
+/* Stat tiles: plain unless their tone says otherwise, so the tiles that need action stand out. */
 .workspace .stat-tile {
-  border-left-width: 1px;
-  border-top: 3px solid #fc8019;
+  border: 1px solid var(--color-ivory-300);
+  border-top-width: 3px;
 }
 .workspace .stat-tile[data-tone="ok"] {
-  border-top-color: #24815c;
+  border-top-color: var(--color-leaf);
 }
 .workspace .stat-tile[data-tone="bad"] {
-  border-top-color: #bb392c;
+  border-top-color: var(--color-terracotta);
+  background: #fff8f6;
 }
 .workspace .stat-tile[data-tone="warn"] {
-  border-top-color: #eba52d;
+  border-top-color: var(--color-marigold);
+  background: var(--color-marigold-50);
 }
 .workspace .stat-value {
   letter-spacing: -0.045em;
@@ -541,15 +516,6 @@ html:not([data-demo="on"]) a:is([href="/demo"], [href="/map"], [href="/rescue-de
 }
 
 /* Public experience: bold orange, warm white, generous spacing. */
-:root {
-  /* --hot is the text and button orange: deep enough for 4.5:1 with white (WCAG AA).
-     --spice keeps the bright brand orange for decoration such as the logo tile. */
-  --hot: #b84a00;
-  --spice: #fc8019;
-  --peach: #fff0e5;
-  --ink: #29231f;
-  --edge: #eee5dc;
-}
 body {
   background: #fffcf8;
 }

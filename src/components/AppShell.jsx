@@ -218,7 +218,11 @@ export default function AppShell({ session, children }) {
           <Link href="/" aria-label="AnnSetu home">
             <Logo size={34} />
           </Link>
-          <button className="lg:hidden" aria-label={t("common.menuClose")} onClick={() => setOpen(false)}>
+          <button
+            className="grid h-11 w-11 place-items-center rounded-xl lg:hidden"
+            aria-label={t("common.menuClose")}
+            onClick={() => setOpen(false)}
+          >
             <X />
           </button>
         </div>
@@ -260,13 +264,16 @@ export default function AppShell({ session, children }) {
         {sheet}
         <header className="work-header">
           <button
-            className="lg:hidden"
+            className="-ml-2 grid h-11 w-11 place-items-center rounded-xl lg:hidden"
             aria-label={t("common.menuOpen")}
             aria-expanded={open}
             onClick={() => setOpen(true)}
           >
             <Menu />
           </button>
+          <Link href="/" className="work-mark lg:hidden" aria-label="AnnSetu home">
+            <Logo size={26} text={false} />
+          </Link>
           <div className="work-name">
             <strong>{roleLabel(session.role)}</strong>
             <span className="hidden sm:inline">
@@ -323,19 +330,22 @@ export default function AppShell({ session, children }) {
                     setBusy(false);
                   }
                 }}
+                className="demo-extra"
                 title="Reset the guided scenario"
                 aria-label="Reset the guided scenario"
               >
                 <RotateCcw size={16} aria-hidden="true" />
                 <span className="sr-only">Reset the guided scenario</span>
               </button>
-              <Link href="/rescue-demo">Guided scenario</Link>
+              <Link href="/rescue-demo" className="demo-extra">
+                Guided scenario
+              </Link>
             </div>
           )}
           <HeaderLanguage />
           <details className="relative">
             <summary
-              className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded px-2 py-1 font-bold text-forest"
+              className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1.5 rounded-xl px-2 py-1 font-bold text-forest hover:bg-marigold-50"
               aria-label={t("common.notifications", { n: notes?.notifications?.length || 0 })}
             >
               <Bell size={18} aria-hidden="true" />
@@ -350,7 +360,7 @@ export default function AppShell({ session, children }) {
                 ? t("common.notificationsLive", { n: notes.notifications.length })
                 : t("common.noNotifications")}
             </span>
-            <div className="absolute right-0 z-50 mt-2 max-h-96 w-80 max-w-[90vw] overflow-auto rounded-lg border border-ivory-300 bg-white p-2 shadow-md">
+            <div className="absolute right-0 z-50 mt-2 max-h-96 w-80 max-w-[90vw] overflow-auto rounded-2xl border border-ivory-300 bg-white p-2 shadow-lg">
               {(notes?.notifications || []).length === 0 ? (
                 <p className="p-3 text-sm text-charcoal-70">{t("common.noNotifications")}</p>
               ) : (

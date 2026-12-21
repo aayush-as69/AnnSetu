@@ -91,7 +91,7 @@ export function RegisterForm() {
           ].map(([v, l]) => (
             <label
               key={v}
-              className={`cursor-pointer rounded-lg border px-3 py-2.5 text-center text-[15px] font-bold ${role === v ? "border-forest bg-forest text-white" : "border-ivory-300 bg-white"}`}
+              className={`cursor-pointer rounded-lg border px-3 py-2.5 text-center text-[15px] font-bold ${role === v ? "border-marigold-700 bg-marigold-700 text-white" : "border-ivory-300 bg-white"}`}
             >
               <input
                 type="radio"

@@ -248,7 +248,7 @@ export function ImpactChart({ m }) {
         unit=" meals"
         label="Verified meals accepted per day over the last 14 days"
       />
-      <p className="mt-2 text-xs text-charcoal-70">Includes completed deliveries confirmed by recipients.</p>
+      <p className="mt-3 text-sm text-charcoal-70">Includes completed deliveries confirmed by recipients.</p>
     </Card>
   );
 }

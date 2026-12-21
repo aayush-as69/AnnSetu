@@ -1,25 +1,34 @@
 @import "tailwindcss";
 
-/* One palette ("Rasoi ledger"): ivory paper, forest ink, marigold = needs action now,
-   terracotta = problems and warnings only. Text in terracotta uses terracotta-700. */
+/* One palette. Orange is the brand and the colour of actions; warm ink is text and structure;
+   leaf green means done or verified, and nothing else; terracotta means a problem.
+   The "forest" names are kept so existing classes keep working: they are the ink scale now.
+   marigold = bright brand orange for decoration and large shapes (never text on white);
+   marigold-700 = action orange: text on white and white-on-orange buttons both pass 4.5:1. */
 @theme {
-  --color-forest: #123c32;
-  --color-forest-900: #0b2821;
-  --color-forest-700: #1b5144;
-  --color-forest-200: #c9dbd3;
-  --color-forest-100: #e3ede8;
-  --color-forest-50: #f0f5f2;
-  --color-ivory: #faf8f2;
-  --color-ivory-200: #f1ede1;
-  --color-ivory-300: #e6e0cf;
-  --color-terracotta: #c65d38;
-  --color-terracotta-700: #9f4423;
-  --color-terracotta-100: #f7e1d8;
+  --color-forest: #2a211b;
+  --color-forest-900: #18120e;
+  --color-forest-700: #4a3c32;
+  --color-forest-200: #e6dbd0;
+  --color-forest-100: #f4ede6;
+  --color-forest-50: #faf6f2;
+  --color-ivory: #fffcf8;
+  --color-ivory-200: #f6f1ec;
+  --color-ivory-300: #ebe2d9;
+  --color-terracotta: #c9452f;
+  --color-terracotta-700: #a3341f;
+  --color-terracotta-100: #fbe6e1;
   --color-marigold: #fc8019;
-  --color-marigold-700: #a84300;
+  --color-marigold-700: #b84a00;
+  --color-marigold-800: #943b00;
+  --color-marigold-200: #f3c9a6;
   --color-marigold-100: #fff0e5;
-  --color-charcoal: #202824;
-  --color-charcoal-70: #4a534e;
+  --color-marigold-50: #fff8f2;
+  --color-leaf: #1f7a4d;
+  --color-leaf-700: #17603c;
+  --color-leaf-100: #e3f3ea;
+  --color-charcoal: #29231f;
+  --color-charcoal-70: #5e554e;
   --font-sans: var(--font-manrope, "Manrope"), "Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", sans-serif;
   --font-serif: var(--font-fraunces, "Fraunces"), Georgia, "Times New Roman", serif;
@@ -88,46 +97,42 @@ dd {
   left: 8px;
 }
 
-/* ---- buttons, fields, cards */
+/* ---- buttons, fields, cards
+   One set of button styles for the whole app. Disabled buttons turn grey instead of fading, so
+   they read as "not available yet" rather than broken. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 15px;
+  letter-spacing: -0.01em;
   padding: 11px 18px;
-  min-height: 44px;
-  border-radius: 8px;
+  min-height: 46px;
+  border-radius: 12px;
   border: 1px solid transparent;
   cursor: pointer;
   transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    transform 0.1s;
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.12s ease;
   text-decoration: none;
   line-height: 1.2;
 }
-.btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
-.btn-primary {
-  background: var(--color-marigold);
-  color: #fff;
-}
-.btn-primary:hover:not(:disabled) {
-  background: #e56a0a;
-}
+.btn-primary,
 .btn-accent {
-  background: var(--color-marigold);
-  color: var(--color-forest-900);
+  background: var(--color-marigold-700);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(184, 74, 0, 0.18);
 }
+.btn-primary:hover:not(:disabled),
 .btn-accent:hover:not(:disabled) {
-  background: #e56a0a;
+  background: var(--color-marigold-800);
 }
 .btn-ghost {
   background: #fff;
@@ -135,59 +140,76 @@ dd {
   border-color: var(--color-forest-200);
 }
 .btn-ghost:hover:not(:disabled) {
-  background: var(--color-forest-50);
-  border-color: var(--color-forest);
+  background: var(--color-marigold-50);
+  border-color: #f0b183;
 }
 .btn-danger {
   background: #fff;
   color: var(--color-terracotta-700);
-  border-color: #e7b9b3;
+  border-color: #ecbcb2;
 }
 .btn-danger:hover:not(:disabled) {
   background: var(--color-terracotta-100);
 }
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  background: var(--color-ivory-200);
+  color: #6f655d;
+  border-color: var(--color-ivory-300);
+  box-shadow: none;
+  cursor: not-allowed;
+}
 .btn-sm {
-  padding: 7px 12px;
+  padding: 8px 14px;
   font-size: 14px;
-  min-height: 36px;
+  min-height: 40px;
+  border-radius: 10px;
 }
 
 .card {
   background: #fff;
   border: 1px solid var(--color-ivory-300);
-  border-radius: 12px;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(46, 31, 17, 0.035);
   min-width: 0;
 }
 .field {
   width: 100%;
+  min-height: 46px;
   background: #fff;
-  border: 1px solid #b9b3a2;
-  border-radius: 8px;
+  border: 1px solid #d9cec3;
+  border-radius: 12px;
   padding: 10px 12px;
   font-size: 16px;
   color: var(--color-charcoal);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.field::placeholder {
+  color: #8a8078;
 }
 .field:focus {
-  border-color: var(--color-forest);
-  outline: 3px solid var(--color-forest-100);
+  border-color: var(--color-marigold-700);
+  outline: 3px solid rgba(252, 128, 25, 0.18);
 }
 .field[aria-invalid="true"] {
   border-color: var(--color-terracotta-700);
 }
 .label {
   display: block;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 800;
   margin-bottom: 6px;
   color: var(--color-charcoal);
 }
 .hint {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--color-charcoal-70);
   margin-top: 4px;
 }
 .field-error {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--color-terracotta-700);
   margin-top: 4px;
@@ -195,13 +217,13 @@ dd {
 .eyebrow {
   font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--color-terracotta-700);
+  color: var(--color-marigold-700);
 }
 .smallprint {
   color: var(--color-charcoal-70);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* ---- skeletons */
@@ -227,7 +249,7 @@ dd {
   border-left: 4px solid var(--color-ivory-300);
 }
 .stat-tile[data-tone="ok"] {
-  border-left-color: var(--color-forest);
+  border-left-color: var(--color-leaf);
 }
 .stat-tile[data-tone="warn"] {
   border-left-color: var(--color-marigold);
@@ -272,7 +294,7 @@ a.stat-link:hover .stat-tile {
 }
 .stat-sub {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   color: var(--color-charcoal-70);
 }
@@ -503,6 +525,12 @@ body:has(.workspace) .locale-btn {
   position: relative;
   z-index: 1100;
 }
+.work-mark > .meal-brand > svg {
+  width: 34px;
+  height: 34px;
+  padding: 5px;
+  border-radius: 11px 11px 11px 4px;
+}
 .work-name {
   font-size: 14px;
   font-weight: 600;
@@ -532,7 +560,8 @@ body:has(.workspace) .locale-btn {
 }
 .demo-controls select {
   border: 1px solid var(--color-ivory-300);
-  border-radius: 8px;
+  border-radius: 10px;
+  min-height: 40px;
   padding: 6px 9px;
   font-weight: 700;
   color: var(--color-charcoal);
@@ -543,7 +572,7 @@ body:has(.workspace) .locale-btn {
   color: var(--color-forest);
   font-weight: 700;
   cursor: pointer;
-  min-height: 36px;
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -552,11 +581,11 @@ body:has(.workspace) .locale-btn {
   font-size: 13px;
   cursor: pointer;
   border: 1px solid var(--color-ivory-300);
-  border-radius: 8px;
-  padding: 6px 9px;
+  border-radius: 10px;
+  padding: 6px 10px;
   font-weight: 700;
   color: var(--color-forest);
-  min-height: 36px;
+  min-height: 40px;
 }
 .header-language:hover {
   background: var(--color-forest-50);
@@ -570,9 +599,11 @@ body:has(.workspace) .locale-btn {
 }
 .workspace .btn {
   font-size: 14px;
-  border-radius: 9px;
-  min-height: 40px;
+  min-height: 44px;
   white-space: normal;
+}
+.workspace .btn-sm {
+  min-height: 40px;
 }
 .workspace h1 {
   letter-spacing: -0.03em;
@@ -784,24 +815,27 @@ body:has(.workspace) .locale-btn {
   height: 12px;
   display: block;
   margin-top: 4px;
-  accent-color: var(--color-forest);
+  accent-color: var(--color-marigold-700);
 }
 
-/* ---- bar chart (SVG) */
-.barchart rect.bar {
-  fill: var(--color-forest);
+/* ---- bar chart */
+.barchart-plot {
+  background: repeating-linear-gradient(
+    to top,
+    var(--color-ivory-300) 0,
+    var(--color-ivory-300) 1px,
+    transparent 1px,
+    transparent 50%
+  );
+  border-bottom: 1px solid var(--color-ivory-300);
 }
-.barchart rect.bar:hover,
-.barchart rect.bar:focus {
-  fill: var(--color-forest-700);
-  outline: none;
+.barchart .bar {
+  background: var(--color-marigold-700);
+  transition: background-color 0.15s ease;
 }
-.barchart text {
-  fill: var(--color-charcoal-70);
-  font-size: 11px;
-}
-.barchart line {
-  stroke: var(--color-ivory-300);
+.barchart .bar:hover,
+.barchart .bar:focus-visible {
+  background: var(--color-marigold-800);
 }
 
 /* ---- bottom sheet */
@@ -837,9 +871,9 @@ body:has(.workspace) .locale-btn {
   cursor: pointer;
 }
 .bottom-sheet .reason[aria-pressed="true"] {
-  border-color: var(--color-forest);
-  background: var(--color-forest-50);
-  color: var(--color-forest);
+  border-color: var(--color-marigold-700);
+  background: var(--color-marigold-50);
+  color: var(--color-marigold-800);
 }
 .day-chip {
   display: inline-flex;
@@ -856,8 +890,8 @@ body:has(.workspace) .locale-btn {
   cursor: pointer;
 }
 .day-chip[aria-pressed="true"] {
-  border-color: var(--color-forest);
-  background: var(--color-forest);
+  border-color: var(--color-marigold-700);
+  background: var(--color-marigold-700);
   color: #fff;
 }
 @media (min-width: 640px) {
@@ -930,12 +964,28 @@ body:has(.workspace) .locale-btn {
   .work-name {
     display: none;
   }
+  .work-header {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 58px;
+    padding: 6px 12px;
+  }
+  .work-header .demo-controls {
+    margin-left: auto;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .work-header .demo-controls select {
+    max-width: 9.5rem;
+  }
+  .work-header .demo-extra {
+    display: none;
+  }
   .work-header .header-language {
     margin-left: auto;
   }
-  .demo-controls {
-    order: 3;
-    width: 100%;
+  .work-header .demo-controls + .header-language {
+    margin-left: 0;
   }
   .workspace .geo {
     height: 235px;
@@ -996,7 +1046,7 @@ body:has(.workspace) .locale-btn {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-forest);
@@ -1167,7 +1217,7 @@ body:has(.workspace) .locale-btn {
   color: var(--color-charcoal-70);
 }
 .first-steps li a[data-done] > svg {
-  color: var(--color-forest-700);
+  color: var(--color-leaf);
 }
 .first-steps li b {
   display: block;
@@ -1180,15 +1230,15 @@ body:has(.workspace) .locale-btn {
   color: var(--color-charcoal-70);
 }
 
-/* AnnSetu visual refresh: food-app orange with a trustworthy green core. */
+/* Workspace layer. The --ann-* names alias the theme tokens above. */
 :root {
-  --ann-orange: #fc8019;
-  --ann-orange-deep: #a84300;
-  --ann-orange-soft: #fff0e5;
-  --ann-paper: #fffcf8;
-  --ann-ink: #25221f;
-  --ann-muted: #716a63;
-  --ann-line: #eee5dc;
+  --ann-orange: var(--color-marigold);
+  --ann-orange-deep: var(--color-marigold-700);
+  --ann-orange-soft: var(--color-marigold-100);
+  --ann-paper: var(--color-ivory);
+  --ann-ink: var(--color-charcoal);
+  --ann-muted: var(--color-charcoal-70);
+  --ann-line: var(--color-ivory-300);
   --ann-shadow: 0 12px 32px rgba(58, 34, 15, 0.07);
 }
 html {
@@ -1205,48 +1255,6 @@ body {
 :focus-visible {
   outline-color: var(--ann-orange-deep);
 }
-.btn {
-  min-height: 46px;
-  border-radius: 12px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease,
-    background-color 0.18s ease;
-}
-.btn-primary,
-.btn-accent {
-  background: var(--ann-orange);
-  color: #2b190d;
-  border-color: transparent;
-  box-shadow: 0 5px 14px rgba(252, 128, 25, 0.2);
-}
-.btn-primary:hover:not(:disabled),
-.btn-accent:hover:not(:disabled) {
-  background: #f06f0a;
-  color: #241306;
-  box-shadow: 0 8px 18px rgba(198, 79, 0, 0.22);
-  transform: translateY(-1px);
-}
-.btn-ghost {
-  border-color: #e8ddd2;
-  color: #3a3028;
-  background: #fff;
-}
-.btn-ghost:hover:not(:disabled) {
-  background: #fff5ec;
-  border-color: #f3b17e;
-}
-.card {
-  border-color: var(--ann-line);
-  border-radius: 18px;
-  box-shadow: 0 3px 14px rgba(46, 31, 17, 0.035);
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
-}
 a.stat-link:hover .stat-tile {
   border-color: #f6b17c;
   background: #fff8f2;
@@ -1255,54 +1263,24 @@ a.stat-link:hover .stat-tile {
 }
 .stat-tile {
   border-left: 0;
-  border-top: 3px solid #e8ddd2;
   padding: 18px 19px;
   border-radius: 16px;
 }
-.stat-tile[data-tone="ok"] {
-  border-top-color: var(--color-forest);
-}
-.stat-tile[data-tone="warn"] {
-  border-top-color: var(--ann-orange);
-  background: #fff9f3;
-}
-.stat-tile[data-tone="bad"] {
-  border-top-color: var(--color-terracotta);
-  background: #fff7f4;
-}
 .stat-title {
-  color: #766b61;
+  color: var(--color-charcoal-70);
   font-weight: 750;
 }
 .stat-title svg {
-  color: var(--ann-orange-deep);
+  color: var(--color-marigold-700);
 }
 .stat-value {
-  color: #25221f;
+  color: var(--color-charcoal);
   font-size: clamp(1.55rem, 2.2vw, 2rem);
   font-weight: 850;
   letter-spacing: -0.055em;
 }
-.field {
-  min-height: 46px;
-  border-color: #ded4ca;
-  border-radius: 11px;
-  background: #fff;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-.field:focus {
-  border-color: var(--ann-orange);
-  outline: 3px solid rgba(252, 128, 25, 0.16);
-}
-.label {
-  color: #39312a;
-  font-weight: 800;
-}
-.eyebrow {
-  color: var(--ann-orange-deep);
-  letter-spacing: 0.095em;
+.stat-tile[data-tone="bad"] .stat-value {
+  color: var(--color-terracotta-700);
 }
 .workspace {
   background: #faf7f3;
@@ -1344,10 +1322,6 @@ a.stat-link:hover .stat-tile {
   color: #29231e;
   letter-spacing: -0.025em;
 }
-.workspace .btn,
-.workspace .field {
-  border-radius: 12px;
-}
 .workspace table thead th {
   background: #fff7f0;
   color: #66564a;
@@ -1386,7 +1360,47 @@ a.stat-link:hover .stat-tile {
   .workspace .stat-tile {
     padding: 14px;
   }
-  .btn {
-    min-height: 44px;
-  }
+}
+
+/* ---- quick fill (Create donation) */
+.quick-fill > summary::-webkit-details-marker {
+  display: none;
+}
+.quick-fill-chevron {
+  transition: transform 0.18s ease;
+}
+.quick-fill[open] .quick-fill-chevron {
+  transform: rotate(180deg);
+}
+
+/* ---- range inputs (matching weights) */
+.weight-range {
+  accent-color: var(--color-marigold-700);
+  min-height: 32px;
+}
+
+/* ---- small section labels above groups of tiles */
+.section-label {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-charcoal-70);
+}
+
+/* Inside a dashboard grid the grid gap already separates the banner from what follows. */
+.board > .meal-banner {
+  margin-bottom: 0;
+}
+
+/* ---- How it works: a line joins the step icons */
+.how-steps > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 48px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--color-ivory-300);
 }

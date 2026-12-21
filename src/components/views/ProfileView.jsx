@@ -232,7 +232,7 @@ function ProfileForm({ mode, ent, role }) {
             {steps.map(([l, done]) => (
               <li key={l} className="flex items-center gap-2 text-[15px]">
                 <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-forest text-white" : "bg-ivory-200"}`}
+                  className={`flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-leaf text-white" : "bg-ivory-200"}`}
                   aria-hidden="true"
                 >
                   {done ? "✓" : ""}

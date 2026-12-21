@@ -2,6 +2,7 @@
 // Reviewing organisation and volunteer documents.
 import { useState } from "react";
 import { useAction, useQ, fmtDateTime } from "@/lib/api";
+import { FileText, Lock, ShieldCheck } from "lucide-react";
 import { Btn, Card, Empty, Input, Loading, PageHeader } from "../ui";
 
 const DOC = { fssai: "FSSAI licence", ngo_registration: "NGO registration", driving_licence: "Driving licence" };
@@ -34,6 +35,7 @@ function VerificationRow({ type, x, note, setNote, opened, onOpen, busy, decide 
             aria-describedby={`why-${x.id}`}
             onClick={() => decide(type, x, "verified")}
           >
+            {seen ? <ShieldCheck size={16} aria-hidden="true" /> : <Lock size={15} aria-hidden="true" />}
             Verify
           </Btn>
           <Btn size="sm" variant="danger" disabled={busy} onClick={() => decide(type, x, "rejected")}>
@@ -47,14 +49,17 @@ function VerificationRow({ type, x, note, setNote, opened, onOpen, busy, decide 
         </p>
       ) : (
         <details
-          className="rounded-lg border border-ivory-300"
+          className="rounded-xl border border-ivory-300 bg-ivory"
           onToggle={(e) => e.currentTarget.open && onOpen(x.docKey)}
         >
-          <summary className="cursor-pointer px-3 py-2 font-bold text-forest">
+          <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 px-3 py-2 font-bold text-forest">
+            <FileText size={16} aria-hidden="true" className="text-marigold-700" />
             Open {DOC[x.docKind] || "document"}
-            {!seen && (
-              <span id={`why-${x.id}`} className="ml-2 text-sm font-normal text-charcoal-70">
-                (open it to enable Verify)
+            {seen ? (
+              <span className="rounded-full bg-leaf-100 px-2 py-0.5 text-[13px] text-leaf-700">Opened</span>
+            ) : (
+              <span id={`why-${x.id}`} className="text-sm font-normal text-charcoal-70">
+                Open it to unlock Verify
               </span>
             )}
           </summary>

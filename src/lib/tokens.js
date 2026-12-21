@@ -2,13 +2,15 @@
 // (Leaflet markers, QR codes, <meta name="theme-color">). In the browser the live CSS custom
 // property wins, so globals.css stays the single source of truth.
 export const TOKENS = {
-  forest: "#123c32",
-  "forest-700": "#1b5144",
-  charcoal: "#202824",
-  "charcoal-70": "#4a534e",
-  "terracotta-700": "#9f4423",
-  "marigold-700": "#A84300",
-  "ivory-300": "#e6e0cf",
+  forest: "#2a211b",
+  "forest-700": "#4a3c32",
+  charcoal: "#29231f",
+  "charcoal-70": "#5e554e",
+  "terracotta-700": "#a3341f",
+  "marigold-700": "#b84a00",
+  marigold: "#fc8019",
+  leaf: "#1f7a4d",
+  "ivory-300": "#ebe2d9",
 };
 
 export function token(name) {

@@ -41,31 +41,46 @@ export function AdminOps() {
         sub="Monitor active rescues and review exceptions across Delhi NCR."
       />
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat
-            href="/admin/verification"
-            label="Verification queue"
-            value={pendingV}
-            tone={pendingV ? "warn" : "neutral"}
-            sub="Organisations and volunteers"
-          />
-          <Stat
-            href="/admin/safety"
-            label="Safety review queue"
-            value={saf?.items?.length}
-            tone={saf?.items?.length ? "warn" : "neutral"}
-            sub="Donations on hold"
-          />
-          <Stat
-            href="/admin/disputes"
-            label="Open disputes"
-            value={dis?.items?.length}
-            tone={dis?.items?.length ? "bad" : "neutral"}
-            sub="Need a decision"
-          />
-          <Stat href="/admin/map" label="Active rescues" value={act?.allocations?.length} sub="Allocations in flight" />
-        </div>
-        <MetricsGrid m={m} compact />
+        <section aria-labelledby="ops-action">
+          <h2 id="ops-action" className="section-label">
+            Needs attention
+          </h2>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat
+              href="/admin/verification"
+              label="Verification queue"
+              value={pendingV}
+              tone={pendingV ? "warn" : "neutral"}
+              sub="Organisations and volunteers"
+            />
+            <Stat
+              href="/admin/safety"
+              label="Safety review queue"
+              value={saf?.items?.length}
+              tone={saf?.items?.length ? "warn" : "neutral"}
+              sub="Donations on hold"
+            />
+            <Stat
+              href="/admin/disputes"
+              label="Open disputes"
+              value={dis?.items?.length}
+              tone={dis?.items?.length ? "bad" : "neutral"}
+              sub="Need a decision"
+            />
+            <Stat
+              href="/admin/map"
+              label="Active rescues"
+              value={act?.allocations?.length}
+              sub="Allocations in flight"
+            />
+          </div>
+        </section>
+        <section aria-labelledby="ops-totals">
+          <h2 id="ops-totals" className="section-label">
+            Totals so far
+          </h2>
+          <MetricsGrid m={m} compact />
+        </section>
         <section>
           <h2 className="mb-3 text-lg font-extrabold text-forest">Active rescue missions</h2>
           {!act ? (

@@ -21,6 +21,9 @@ export const phrases = {
   "2. FSSAI-Aligned Eligibility Screening": "2. पात्रता जाँच",
   "3. Deterministic Split Allocation": "3. अलग-अलग आश्रयों में आवंटन",
   "4. Single-Use OTP Handover & Recovery": "4. ओटीपी से वितरण की पुष्टि",
+  "Quick fill: describe it in your own words": "जल्दी भरें: अपने शब्दों में बताएँ",
+  "Optional. Type or speak in English or Hindi and we fill in the form for you to check.":
+    "वैकल्पिक। हिंदी या अंग्रेज़ी में लिखें या बोलें, हम फ़ॉर्म भर देंगे और आप जाँच लें।",
   "Register the food": "भोजन दर्ज करें",
   "The banquet lists 150 vegetarian meals and the safety checks run.":
     "बैंक्वेट 150 शाकाहारी थालियाँ दर्ज करता है और सुरक्षा जाँच चलती है।",

@@ -1,7 +1,8 @@
 "use client";
+import { T } from "@/components/Language";
 import Link from "next/link";
 import { useQ, fmtDateTime } from "@/lib/api";
-import { Btn, Empty, Loading, PageHeader, Pill, Table, Td } from "../ui";
+import { Btn, Empty, LinkBtn, Loading, PageHeader, Pill, Table, Td } from "../ui";
 import { DownloadLinks } from "./shared";
 import { KitchenHome } from "../Overview";
 
@@ -73,7 +74,16 @@ export function DonationList({ scope }) {
       {!data ? (
         <Loading />
       ) : data.donations.length === 0 ? (
-        <Empty title={scope === "active" ? "No active donations" : "No finished donations yet"}>
+        <Empty
+          title={scope === "active" ? "No active donations" : "No finished donations yet"}
+          action={
+            scope === "active" ? (
+              <LinkBtn href="/donor/new" size="sm">
+                <T>Create donation</T>
+              </LinkBtn>
+            ) : null
+          }
+        >
           {scope === "active"
             ? "When you submit food, it is checked and matched straight away. You’ll follow each step here."
             : "Delivered, cancelled and expired donations move here, with receipts for completed ones."}

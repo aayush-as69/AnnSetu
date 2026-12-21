@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useT } from "../Language";
 import { UploadField } from "../UploadField";
 import Link from "next/link";
-import { Download, Navigation } from "lucide-react";
+import { Download, MapPin, Navigation, Route } from "lucide-react";
 import { useAction, useQ, usePagedAllocations, fmtDateTime, fmtTime } from "@/lib/api";
 import {
   useReasonSheet,
@@ -14,6 +14,7 @@ import {
   Empty,
   Field,
   Input,
+  LinkBtn,
   Loading,
   Notice,
   PageHeader,
@@ -98,11 +99,16 @@ export function VolDashboard() {
           {!act ? (
             <Loading label={t("common.loading")} />
           ) : !mission ? (
-            <Empty title={t("volunteer.home.emptyTitle")}>
-              {t("volunteer.home.empty")}{" "}
-              <Link className="font-bold underline" href="/volunteer/nearby">
-                {t("volunteer.home.browse")}
-              </Link>
+            <Empty
+              title={t("volunteer.home.emptyTitle")}
+              icon={Route}
+              action={
+                <LinkBtn href="/volunteer/nearby" size="sm">
+                  {t("volunteer.home.browse")}
+                </LinkBtn>
+              }
+            >
+              {t("volunteer.home.empty")}
             </Empty>
           ) : (
             <AllocationCard a={mission}>
@@ -186,7 +192,9 @@ export function VolNearby() {
       ) : !data ? (
         <Loading label={t("common.loading")} />
       ) : data.assignments.length === 0 ? (
-        <Empty title={t("volunteer.nearby.emptyTitle")}>{t("volunteer.nearby.empty")}</Empty>
+        <Empty title={t("volunteer.nearby.emptyTitle")} icon={MapPin}>
+          {t("volunteer.nearby.empty")}
+        </Empty>
       ) : (
         <div className="space-y-3">
           {data.assignments.map((a) => (
@@ -239,11 +247,16 @@ export function VolMission({ section = "all" }) {
     return (
       <>
         <PageHeader title={titles[section]} />
-        <Empty title={t("volunteer.mission.emptyTitle")}>
-          {t("volunteer.mission.empty")}{" "}
-          <Link className="font-bold underline" href="/volunteer/nearby">
-            {t("volunteer.mission.find")}
-          </Link>
+        <Empty
+          title={t("volunteer.mission.emptyTitle")}
+          icon={Route}
+          action={
+            <LinkBtn href="/volunteer/nearby" size="sm">
+              {t("volunteer.mission.find")}
+            </LinkBtn>
+          }
+        >
+          {t("volunteer.mission.empty")}
         </Empty>
       </>
     );
