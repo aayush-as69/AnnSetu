@@ -3,7 +3,7 @@
 import { ImpactBoard } from "../Overview";
 import { useState } from "react";
 import { useAction, useQ, fmtDateTime } from "@/lib/api";
-import { Btn, Card, Field, Input, Loading, Notice, PageHeader, Pill, Stat, Table, Td } from "../ui";
+import { Btn, Card, Input, Loading, Notice, PageHeader, Pill, Stat, Table, Td } from "../ui";
 import { BasisNote, useMetrics } from "./shared";
 
 export function AdminAnalytics() {
@@ -86,12 +86,23 @@ export function AdminAudit() {
   );
 }
 
+// Plain-language names for the matching weights (keys are the engine's).
+const WEIGHT_LABEL = {
+  demandFit: ["Takes the whole batch", "Shelters that can take more of this donation rank higher."],
+  distance: ["Closeness", "Shorter trips from the pickup rank higher."],
+  timeMargin: ["Time to spare", "More time between arrival and the use-by time ranks higher."],
+  reliability: ["Track record", "Shelters that accept and confirm reliably rank higher."],
+  capacityFit: ["Room to receive", "Shelters with spare capacity today rank higher."],
+  need: ["How much they need", "Shelters with larger open demand rank higher."],
+};
+
 export function AdminSystem() {
   const { data, refetch } = useQ("/admin/system", { refetch: 60000 });
   const { run, busy } = useAction();
   const [w, setW] = useState({});
   if (!data) return <Loading />;
   const weights = { ...data.policy.weights, ...w };
+  const wsum = Object.values(weights).reduce((a, v) => a + Number(v), 0) || 1;
   return (
     <>
       <PageHeader
@@ -127,13 +138,17 @@ export function AdminSystem() {
         )}
         <Card className="p-5">
           <h2 className="font-extrabold text-forest">Matching policy</h2>
-          <p className="text-sm text-terracotta-700">{data.policy.label}</p>
+          <p className="mt-2 rounded-xl bg-marigold-50 px-3 py-2 text-sm text-marigold-800">{data.policy.label}</p>
+          <p className="mt-1 text-sm text-charcoal-70">
+            How much each factor counts when shelters are ranked for a donation. Shares are of the total, so raising one
+            lowers the others.
+          </p>
           <p className="mt-1 text-sm text-charcoal-70">
             Version {data.policy.version} · acceptance window {data.policy.acceptanceWindowMinutes} min · radius{" "}
             {data.policy.maxRadiusKm} km
           </p>
           <form
-            className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6"
+            className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
             onSubmit={(e) => {
               e.preventDefault();
               run(
@@ -143,20 +158,32 @@ export function AdminSystem() {
               );
             }}
           >
-            {Object.keys(data.policy.weights).map((k) => (
-              <Field key={k} label={k} id={`w-${k}`}>
-                <Input
-                  id={`w-${k}`}
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  max={1}
-                  value={weights[k]}
-                  onChange={(e) => setW({ ...w, [k]: e.target.value })}
-                />
-              </Field>
-            ))}
-            <div className="space-y-3 sm:col-span-3 lg:col-span-6">
+            {Object.keys(data.policy.weights).map((k) => {
+              const share = Math.round((Number(weights[k]) / wsum) * 100) || 0;
+              return (
+                <div key={k} className="rounded-xl border border-ivory-300 p-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <label className="font-extrabold" htmlFor={`w-${k}`}>
+                      {WEIGHT_LABEL[k]?.[0] || k}
+                    </label>
+                    <span className="tabular text-sm font-bold text-marigold-700">{share}%</span>
+                  </div>
+                  <p className="text-sm text-charcoal-70">{WEIGHT_LABEL[k]?.[1]}</p>
+                  <input
+                    id={`w-${k}`}
+                    type="range"
+                    className="weight-range mt-2 w-full"
+                    step="0.01"
+                    min={0}
+                    max={1}
+                    value={weights[k]}
+                    aria-valuetext={`${share}% of the score`}
+                    onChange={(e) => setW({ ...w, [k]: e.target.value })}
+                  />
+                </div>
+              );
+            })}
+            <div className="space-y-3 sm:col-span-2 lg:col-span-3">
               <Notice tone="warn">
                 Saving new weights changes the policy&apos;s fingerprint. In production, live dispatch pauses until
                 SAFETY_POLICY_SHA256 and the approval are updated for the new policy.

@@ -87,14 +87,14 @@ function GuidedSteps({ status, ran, busy, run }) {
               {!last && (
                 <span
                   aria-hidden="true"
-                  className={`absolute left-[13px] top-7 bottom-0 w-0.5 ${i < done ? "bg-forest" : "bg-ivory-300"}`}
+                  className={`absolute left-[13px] top-7 bottom-0 w-0.5 ${i < done ? "bg-leaf" : "bg-ivory-300"}`}
                 />
               )}
               <span
                 aria-hidden="true"
                 className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-extrabold tabular ${
                   state === "done"
-                    ? "bg-forest text-white"
+                    ? "bg-leaf text-white"
                     : state === "next"
                       ? "bg-marigold text-forest-900 ring-4 ring-marigold-100"
                       : "border-2 border-ivory-300 bg-white text-charcoal-70"
@@ -133,7 +133,7 @@ function GuidedSteps({ status, ran, busy, run }) {
         })}
       </ol>
       {finished && (
-        <p className="mt-4 rounded-lg bg-forest-50 px-3 py-2 text-sm font-semibold text-forest">
+        <p className="mt-4 rounded-lg bg-leaf-100 px-3 py-2 text-sm font-semibold text-leaf-700">
           <T>Rescue complete. Reset the demo to run it again.</T>
         </p>
       )}
@@ -197,7 +197,7 @@ export default function RescueDemo() {
       <PageHeader
         eyebrow="Signature demonstration"
         title="The 10 PM Wedding Rescue"
-        sub="A winter wedding in Greater Noida has 150 surplus meals. Shelter A needs 90, Shelter B needs 60. Every step calls the same services real users call; the orchestrator only supplies labelled actors."
+        sub="A winter wedding in Greater Noida has 150 surplus meals. Shelter A needs 90, Shelter B needs 60. Each step uses the same screens and rules real users do."
         actions={
           <>
             <Btn variant="accent" disabled={!!busy} onClick={() => run("run_all")}>
@@ -210,9 +210,8 @@ export default function RescueDemo() {
         }
       />
       <Notice tone="warn">
-        Simulation: fictional organisations, volunteers and events. Failures are simulated and nobody is GPS-tracked.
-        This copy of the demo is yours alone: other visitors never see your changes, and Reset restores the seeded
-        starting state.
+        Simulation with fictional organisations and people; nobody is GPS-tracked. This copy of the demo is yours alone,
+        and Reset starts it over.
       </Notice>
       <div className="mt-6 grid gap-6 lg:grid-cols-[360px_1fr]">
         <div className="space-y-6">
@@ -284,7 +283,7 @@ export default function RescueDemo() {
             ) : (
               <div className="space-y-4" aria-live="polite">
                 {log.map((e, i) => (
-                  <div key={i} className={`border-l-4 pl-3 ${e.ok ? "border-forest" : "border-terracotta"}`}>
+                  <div key={i} className={`border-l-4 pl-3 ${e.ok ? "border-leaf" : "border-terracotta"}`}>
                     <p className="font-extrabold">{e.title}</p>
                     <ul className="mt-1 space-y-1 text-[14px] text-charcoal-70">
                       {e.lines.map((l, j) => (

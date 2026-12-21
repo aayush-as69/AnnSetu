@@ -118,27 +118,27 @@ export const PAGES = {
 
 export const HOW_IT_WORKS = {
   title: "How AnnSetu works",
-  lead: "A rescue is a state machine, not a phone tree. Every step is explicit, recorded and reversible where safe.",
+  lead: "From a kitchen with extra food to a shelter that needs it, in five clear steps. Every step is recorded, and a person can step in at any point.",
   sections: [
     [
-      "1. Register and screen",
-      "The donor records quantity, preparation time, last time of consumption, storage, temperature, packaging, dietary type, allergens and the pickup window. Screening compares the declarations with configurable rules. Missing information places the donation on hold; out-of-range readings go to a manual review queue; an elapsed window rejects it.",
+      "1. The kitchen says what it has",
+      "How many meals, when they were made, how they are kept and packed, and what is in them. Anything missing puts the donation on hold until it is added, and unusual readings go to a person to check.",
     ],
     [
-      "2. Match explainably",
-      "Mandatory constraints remove recipients that cannot take the food: unverified organisations, no demand, no capacity, dietary mismatch, closed at arrival, too far, not enough time left, no volunteer who can reach the pickup. Remaining candidates are scored on demand fit, distance, time margin, reliability, capacity fit and need, using weights administrators can see and change.",
+      "2. We find shelters that can take it",
+      "Shelters that are not verified, are full, are closed when the food would arrive, or are too far are left out, with the reason shown. The rest are ranked by how much they need, how close they are and how much time there is.",
     ],
     [
-      "3. Reserve atomically",
-      "Inventory is reserved with row locks and conditional writes. Splitting 150 meals into 90 and 60 either happens completely or not at all, and two concurrent requests can never allocate the same meal. Reservations carry an acceptance deadline; if the recipient does not confirm, they expire and the food is re-matched.",
+      "3. The meals are split and held",
+      "150 meals can go 90 to one shelter and 60 to another. The meals are held for each shelter for a short time, and nobody else can claim them. If a shelter does not answer in time, the food is offered again.",
     ],
     [
-      "4. Assign volunteers",
-      "Volunteers are matched by range, vehicle capacity, availability, reliability and whether they can still make the delivery in time. Several volunteers can serve one donation. If one cancels, the engine finds a replacement and recalculates feasibility.",
+      "4. A volunteer picks it up",
+      "Volunteers are chosen by distance, vehicle space and track record. If one drops out, another is found and the timing is checked again.",
     ],
     [
-      "5. Verify handovers",
-      "Pickup and delivery use single-use, expiring, attempt-limited codes bound to the delivery. The recipient records accepted and rejected portions with reasons and a receipt is generated. Unverified deliveries are never counted.",
+      "5. Both ends confirm the handover",
+      "The donor and the shelter each enter a one-time code, and the shelter records how much it accepted. Only confirmed deliveries count in the impact numbers.",
     ],
   ],
 };

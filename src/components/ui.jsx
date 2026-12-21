@@ -12,6 +12,7 @@ import {
   Scale,
   Clock3,
   TriangleAlert,
+  Inbox,
 } from "lucide-react";
 import Link from "next/link";
 import { STATE_LABEL } from "@/lib/areas";
@@ -51,14 +52,15 @@ export function LinkBtn({ variant = "primary", size, className, ...p }) {
   return <Link className={cn("btn", `btn-${variant}`, size === "sm" && "btn-sm", className)} {...p} />;
 }
 
-// Pills: forest = moving or done, marigold = needs someone's action now, terracotta = a problem.
+// Pills: leaf = done or verified, ink = moving, marigold = needs someone's action now,
+// terracotta = a problem, grey = not started or closed.
 const PILL = {
-  COMPLETED: "bg-forest-100 text-forest",
-  DELIVERED: "bg-forest-100 text-forest",
-  ELIGIBLE: "bg-forest-100 text-forest",
-  VOLUNTEER_ASSIGNED: "bg-forest-50 text-forest",
-  PICKUP_CONFIRMED: "bg-forest-50 text-forest",
-  IN_TRANSIT: "bg-forest-50 text-forest",
+  COMPLETED: "bg-leaf-100 text-leaf-700",
+  DELIVERED: "bg-leaf-100 text-leaf-700",
+  ELIGIBLE: "bg-leaf-100 text-leaf-700",
+  VOLUNTEER_ASSIGNED: "bg-forest-100 text-forest",
+  PICKUP_CONFIRMED: "bg-forest-100 text-forest",
+  IN_TRANSIT: "bg-forest-100 text-forest",
   HANDOVER_PENDING: "bg-marigold-100 text-marigold-700",
   RESERVED: "bg-marigold-100 text-marigold-700",
   PARTIALLY_ALLOCATED: "bg-marigold-100 text-marigold-700",
@@ -73,7 +75,7 @@ const PILL = {
   EXPIRED: "bg-ivory-200 text-charcoal-70",
   DRAFT: "bg-ivory-200 text-charcoal-70",
   SUBMITTED: "bg-ivory-200 text-charcoal-70",
-  verified: "bg-forest-100 text-forest",
+  verified: "bg-leaf-100 text-leaf-700",
   pending: "bg-marigold-100 text-marigold-700",
   rejected: "bg-terracotta-100 text-terracotta-700",
 };
@@ -84,7 +86,7 @@ export function Pill({ state, children }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded px-2 py-0.5 text-[13px] font-bold",
+        "inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-bold",
         PILL[state] || "bg-ivory-200 text-charcoal-70",
       )}
     >
@@ -194,13 +196,18 @@ export function PageHeader({ title, sub, actions, eyebrow }) {
   );
 }
 
-export function Empty({ title, children }) {
+// An empty state says what will appear here and, when there is one, offers the next step.
+export function Empty({ title, children, action, icon: Icon = Inbox }) {
   return (
-    <div className="card border-dashed p-8 text-center">
-      <p className="font-bold text-forest">
+    <div className="card border-dashed px-6 py-9 text-center">
+      <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-marigold-100 text-marigold-700">
+        <Icon size={20} aria-hidden="true" />
+      </span>
+      <p className="font-extrabold text-forest">
         <T>{title}</T>
       </p>
       {children && <p className="mx-auto mt-1 max-w-md text-[15px] text-charcoal-70">{children}</p>}
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );
 }
@@ -269,12 +276,15 @@ export function Loading({ label, kind = "list" }) {
 
 export function Notice({ tone = "info", children }) {
   const t = {
-    info: "bg-forest-50 border-forest-200",
-    warn: "bg-marigold-100 border-marigold",
+    info: "bg-ivory-200 border-ivory-300",
+    warn: "bg-marigold-50 border-marigold-200",
     bad: "bg-terracotta-100 border-terracotta text-terracotta-700",
   }[tone];
   return (
-    <div className={cn("rounded-lg border px-4 py-3 text-[15px]", t)} role={tone === "bad" ? "alert" : undefined}>
+    <div
+      className={cn("rounded-xl border px-4 py-3 text-[15px] leading-relaxed", t)}
+      role={tone === "bad" ? "alert" : undefined}
+    >
       {children}
     </div>
   );
@@ -325,8 +335,8 @@ export function Toaster() {
           key={t.id}
           role={t.tone === "error" ? "alert" : "status"}
           className={cn(
-            "rounded-lg px-4 py-3 text-[15px] font-semibold shadow-md",
-            t.tone === "error" ? "bg-terracotta-700 text-white" : "bg-forest text-white",
+            "rounded-xl px-4 py-3 text-[15px] font-semibold shadow-lg",
+            t.tone === "error" ? "bg-terracotta-700 text-white" : "bg-leaf-700 text-white",
           )}
         >
           {t.message}

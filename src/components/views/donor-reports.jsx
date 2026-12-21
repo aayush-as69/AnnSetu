@@ -61,32 +61,61 @@ export function ImpactReports() {
         <Statements />
         <section>
           <h2 className="mb-3 text-lg font-extrabold text-forest">Delivery receipts</h2>
-          <Table head={["Date", "Food", "Recipient", "Accepted", "Receipt"]}>
+          {/* Phones get one card per receipt; the five-column table needs a wider screen. */}
+          <ul className="grid gap-3 sm:hidden">
             {(list.rows || []).map((a) => (
-              <tr key={a.id}>
-                <Td>{fmtDateTime(a.completedAt)}</Td>
-                <Td>{a.donation.title}</Td>
-                <Td>{a.recipient.name}</Td>
-                <Td className="tabular">
-                  {a.acceptedMeals} / {a.meals}
-                </Td>
-                <Td>
-                  {a.receiptNo ? (
+              <li key={a.id} className="card p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-extrabold leading-snug">{a.donation.title}</p>
+                  <p className="tabular shrink-0 font-extrabold">
+                    {a.acceptedMeals} / {a.meals}
+                  </p>
+                </div>
+                <p className="mt-1 text-[15px] text-charcoal-70">{a.recipient.name}</p>
+                <div className="mt-2 flex items-center justify-between gap-3 text-sm text-charcoal-70">
+                  <span>{fmtDateTime(a.completedAt)}</span>
+                  {a.receiptNo && (
                     <a
-                      className="font-bold text-forest underline"
+                      className="font-bold text-marigold-700 underline"
                       href={`/api/receipts/${a.id}`}
                       target="_blank"
                       rel="noreferrer"
                     >
                       {a.receiptNo}
                     </a>
-                  ) : (
-                    "—"
                   )}
-                </Td>
-              </tr>
+                </div>
+              </li>
             ))}
-          </Table>
+          </ul>
+          <div className="hidden sm:block">
+            <Table head={["Date", "Food", "Recipient", "Accepted", "Receipt"]}>
+              {(list.rows || []).map((a) => (
+                <tr key={a.id}>
+                  <Td>{fmtDateTime(a.completedAt)}</Td>
+                  <Td>{a.donation.title}</Td>
+                  <Td>{a.recipient.name}</Td>
+                  <Td className="tabular">
+                    {a.acceptedMeals} / {a.meals}
+                  </Td>
+                  <Td>
+                    {a.receiptNo ? (
+                      <a
+                        className="font-bold text-forest underline"
+                        href={`/api/receipts/${a.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {a.receiptNo}
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          </div>
           {list.more && (
             <Btn variant="ghost" size="sm" className="mt-3" disabled={list.loading} onClick={list.loadMore}>
               Show older receipts

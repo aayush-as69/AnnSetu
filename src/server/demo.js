@@ -731,6 +731,16 @@ export async function seedDemo(mode = "demo") {
     },
   ];
   // The planning demo needs a closed month and enough complete IST days to fit the weekly model.
+  // Ordinary banquet events (all fictional), so the donor's history reads like a real kitchen's.
+  const EVENTS = [
+    "Wedding reception dinner",
+    "Corporate lunch buffet",
+    "Birthday party dinner",
+    "Engagement lunch",
+    "Conference tea and snacks",
+    "Sangeet night buffet",
+    "Anniversary dinner",
+  ];
   for (let i = 12; i <= 42; i++) {
     const meals = 30 + (i % 7) * 6;
     hist.push({
@@ -741,7 +751,7 @@ export async function seedDemo(mode = "demo") {
       accepted: meals,
       ago: i,
       kg: meals * 0.6,
-      title: "Fictional banquet history",
+      title: EVENTS[i % EVENTS.length],
     });
   }
   await db.insert(s.demandLog).values(

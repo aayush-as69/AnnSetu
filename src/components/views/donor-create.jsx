@@ -5,7 +5,7 @@ import { Voice, BranchPicker, PickupPoint } from "../Tools";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sparkles, Upload } from "lucide-react";
+import { ChevronDown, Sparkles, Upload } from "lucide-react";
 import { api, useAction, useQ, toLocalInput } from "@/lib/api";
 import { uploadFile } from "@/lib/upload";
 import { Btn, Card, Field, Input, Loading, Notice, PageHeader, Pill, Select, Textarea } from "../ui";
@@ -217,32 +217,46 @@ function DonationForm({ template }) {
       />
       <div className="space-y-6">
         <VerificationBanner status={prof?.org?.verification} />
-        <Card className="p-5">
-          <h2 className="flex items-center gap-2 font-extrabold text-forest">
-            <Sparkles size={18} aria-hidden="true" /> Describe it in your own words (optional)
-          </h2>
-          <p className="hint">
-            English or Hindi. Example: “150 plates veg dal paneer, गरम 68 degrees, covered containers, made 2 hours ago,
-            contains dairy and nuts”. This fills in the steps below for you to check.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Voice onText={(text) => setNl((before) => [before, text].filter(Boolean).join(" "))} />
-            <Textarea
-              value={nl}
-              onChange={(e) => setNl(e.target.value)}
-              className="field min-w-[260px] flex-1"
-              aria-label="Describe your donation"
-            />
-            <Btn variant="ghost" onClick={extract} disabled={nl.length < 3}>
-              Fill in the form
-            </Btn>
-          </div>
-          {nlNote && (
-            <p className="mt-2 text-sm text-charcoal-70" role="status">
-              {nlNote}
+        {/* Quick fill stays folded so the form itself is the first thing on a phone screen. */}
+        <details className="card quick-fill p-0" open={nl.length > 0 || undefined}>
+          <summary className="flex cursor-pointer list-none items-center gap-3 p-4 sm:p-5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-marigold-100 text-marigold-700">
+              <Sparkles size={18} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-extrabold text-forest">
+                <T>Quick fill: describe it in your own words</T>
+              </span>
+              <span className="block text-sm text-charcoal-70">
+                <T>Optional. Type or speak in English or Hindi and we fill in the form for you to check.</T>
+              </span>
+            </span>
+            <ChevronDown size={18} className="quick-fill-chevron shrink-0 text-charcoal-70" aria-hidden="true" />
+          </summary>
+          <div className="border-t border-ivory-300 p-4 sm:p-5">
+            <p className="hint mt-0">
+              Example: “150 plates veg dal paneer, गरम 68 degrees, covered containers, made 2 hours ago, contains dairy
+              and nuts”.
             </p>
-          )}
-        </Card>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Voice onText={(text) => setNl((before) => [before, text].filter(Boolean).join(" "))} />
+              <Textarea
+                value={nl}
+                onChange={(e) => setNl(e.target.value)}
+                className="field min-w-[240px] flex-1"
+                aria-label="Describe your donation"
+              />
+              <Btn variant="ghost" onClick={extract} disabled={nl.length < 3}>
+                Fill in the form
+              </Btn>
+            </div>
+            {nlNote && (
+              <p className="mt-2 text-sm text-charcoal-70" role="status">
+                {nlNote}
+              </p>
+            )}
+          </div>
+        </details>
         <ol className="flex flex-wrap gap-2" aria-label="Steps">
           {STEPS.map(([k, label], i) => (
             <li key={k}>

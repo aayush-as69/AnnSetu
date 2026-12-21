@@ -397,7 +397,7 @@ describe("landing performance budget", () => {
         .filter((f) => /from ["'](recharts|motion)/.test(fs.readFileSync(f, "utf8"))),
     ).toEqual([]);
   });
-  it("draws an accessible SVG bar chart with a data table", async () => {
+  it("draws an accessible bar chart with readable labels and a data table", async () => {
     const { BarChart } = await import("@/components/BarChart");
     const html = renderToStaticMarkup(
       h(BarChart, {
@@ -411,8 +411,8 @@ describe("landing performance budget", () => {
         label: "Verified meals",
       }),
     );
-    expect(html).toMatch(/<svg[^>]*role="img"[^>]*aria-label="Verified meals"/);
-    expect(html).toContain('aria-label="12-01: 80 meals"');
+    expect(html).toMatch(/<figure[^>]*aria-label="Verified meals"/);
+    expect(html).toContain('aria-label="1 Dec: 80 meals"');
     expect(html).toMatch(/<div class="sr-only"><table>/);
   });
 });

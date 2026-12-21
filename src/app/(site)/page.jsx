@@ -106,15 +106,19 @@ export default function Home() {
               How it works, in detail <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-          <ol className="mt-10 grid gap-6 md:grid-cols-4">
+          <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map(([Icon, title, body], i) => (
-              <li key={title} className="rounded-lg border border-charcoal/15 bg-ivory p-6">
-                <span className="flex items-center gap-2 font-editorial text-2xl font-medium text-forest">
-                  <span className="tabular">{String(i + 1).padStart(2, "0")}</span>
+              <li key={title} className="card flex gap-4 p-5 sm:block sm:p-6">
+                <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-marigold-100 text-marigold-700">
                   <Icon className="h-5 w-5" aria-hidden="true" />
+                  <span className="tabular absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-marigold-700 text-xs font-extrabold text-white">
+                    {i + 1}
+                  </span>
                 </span>
-                <h3 className="mt-3 text-base font-semibold text-forest">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-charcoal">{body}</p>
+                <div className="min-w-0">
+                  <h3 className="text-[17px] font-extrabold text-forest sm:mt-4">{title}</h3>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-charcoal-70">{body}</p>
+                </div>
               </li>
             ))}
           </ol>

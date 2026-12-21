@@ -4,6 +4,7 @@ import { Scanner, Forecast } from "../Tools";
 import { Slip, SlipList } from "../Slip";
 import { useState } from "react";
 import { useT } from "../Language";
+import { HeartHandshake, PackageCheck, Truck } from "lucide-react";
 import { UploadField } from "../UploadField";
 import { DAY_KEYS, describeDays, hasDay, toggleDay } from "@/lib/weekdays";
 import Link from "next/link";
@@ -15,6 +16,7 @@ import {
   Empty,
   Field,
   Input,
+  LinkBtn,
   Loading,
   PageHeader,
   Pill,
@@ -43,7 +45,19 @@ function Proposals({ rows }) {
   const { run, busy } = useAction();
   const [sheet, ask] = useReasonSheet();
   const t = useT();
-  if (!rows.length) return <Empty title={t("ngo.review.emptyTitle")}>{t("ngo.review.empty")}</Empty>;
+  if (!rows.length)
+    return (
+      <Empty
+        title={t("ngo.review.emptyTitle")}
+        action={
+          <LinkBtn href="/ngo/demand" size="sm" variant="ghost">
+            {t("nav.ngo.demand")}
+          </LinkBtn>
+        }
+      >
+        {t("ngo.review.empty")}
+      </Empty>
+    );
   return (
     <div className="space-y-3">
       {sheet}
@@ -103,9 +117,14 @@ export function NgoDashboard() {
       <div className="space-y-6">
         <Forecast demand />
         <VerificationBanner status={o?.verification} />
-        <p className="text-[15px] tabular">
-          {t("ngo.home.needs", { demand: o?.demandMeals ?? "—", capacity: o?.capacityRemaining ?? "—" })}
-        </p>
+        <div className="card flex items-center gap-3 p-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-marigold-100 text-marigold-700">
+            <HeartHandshake size={19} aria-hidden="true" />
+          </span>
+          <p className="tabular text-[15px] font-semibold">
+            {t("ngo.home.needs", { demand: o?.demandMeals ?? "—", capacity: o?.capacityRemaining ?? "—" })}
+          </p>
+        </div>
         <section aria-labelledby="ngo-incoming">
           <h2 id="ngo-incoming" className="mb-3 text-lg font-extrabold text-forest">
             {t("ngo.home.coming")}
@@ -139,12 +158,17 @@ export function NgoDashboard() {
             <Proposals rows={proposals} />
           </section>
         )}
-        <p className="text-[15px]">
-          <span className="tabular">{t("ngo.home.delivered", { n: m?.mealsAccepted ?? "—" })}</span>{" "}
-          <Link className="font-bold text-forest underline" href="/ngo/history">
+        <div className="card flex flex-wrap items-center gap-3 p-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-leaf-100 text-leaf-700">
+            <PackageCheck size={19} aria-hidden="true" />
+          </span>
+          <p className="tabular min-w-0 flex-1 text-[15px] font-semibold">
+            {t("ngo.home.delivered", { n: m?.mealsAccepted ?? "—" })}
+          </p>
+          <Link className="font-bold text-marigold-700 underline" href="/ngo/history">
             {t("ngo.home.history")}
           </Link>
-        </p>
+        </div>
       </div>
     </>
   );
@@ -404,7 +428,9 @@ export function NgoIncoming() {
       {!data ? (
         <Loading label={t("common.loading")} />
       ) : rows.length === 0 ? (
-        <Empty title={t("ngo.incoming.emptyTitle")}>{t("ngo.incoming.empty")}</Empty>
+        <Empty title={t("ngo.incoming.emptyTitle")} icon={Truck}>
+          {t("ngo.incoming.empty")}
+        </Empty>
       ) : (
         <div className="space-y-3">
           {rows.map((a) => (
@@ -504,7 +530,9 @@ export function NgoConfirm() {
       {!data ? (
         <Loading label={t("common.loading")} />
       ) : rows.length === 0 ? (
-        <Empty title={t("ngo.confirm.emptyTitle")}>{t("ngo.confirm.empty")}</Empty>
+        <Empty title={t("ngo.confirm.emptyTitle")} icon={PackageCheck}>
+          {t("ngo.confirm.empty")}
+        </Empty>
       ) : (
         <div className="space-y-4">
           {rows.map((a) => {
