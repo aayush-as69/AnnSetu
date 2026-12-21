@@ -21,27 +21,33 @@ export const phrases = {
   "2. FSSAI-Aligned Eligibility Screening": "2. पात्रता जाँच",
   "3. Deterministic Split Allocation": "3. अलग-अलग आश्रयों में आवंटन",
   "4. Single-Use OTP Handover & Recovery": "4. ओटीपी से वितरण की पुष्टि",
-  "1–2. Register & screen": "1–2. पंजीकरण और जाँच",
-  "Create the 150-meal donation and run the configured screening checks.": "150 थालियों का दान दर्ज करके जाँच करें।",
-  "3–4. Find & explain matches": "3–4. मिलान और कारण",
-  "Rank eligible recipients and show why others are excluded (read-only).":
-    "योग्य संस्थाओं तथा अपात्रता के कारण देखें।",
-  "5. Allocate atomically": "5. आवंटन",
-  "Reserve 90 and 60 meals with conditional writes.": "90 और 60 थालियाँ सुरक्षित करें।",
-  "6–7. Assign volunteers": "6–7. स्वयंसेवक चुनें",
-  "Pick feasible volunteers by range, capacity and reliability.": "दूरी, क्षमता और विश्वसनीयता के आधार पर चयन करें।",
-  "Recipients accept": "संस्थाओं की स्वीकृति",
-  "Both shelters confirm inside their acceptance window.": "दोनों आश्रय समय सीमा में पुष्टि करें।",
-  "8–10. Volunteer cancels": "8–10. स्वयंसेवक का रद्द करना",
-  "Simulate a cancellation; the engine finds a replacement and rechecks feasibility.":
-    "वैकल्पिक स्वयंसेवक चुनकर फिर से जाँच करें।",
-  "11a. Verify pickup": "11क. संग्रह सत्यापन",
-  "Donor code + volunteer count; dispatch gate re-checked.": "दाता का कोड और स्वयंसेवक की गिनती जाँचें।",
-  "11b. Verify delivery": "11ख. वितरण सत्यापन",
-  "Recipients enter the volunteer's code and record accepted/rejected.":
-    "कोड, स्वीकार और अस्वीकार की गई थालियाँ दर्ज करें।",
-  "12. Impact": "12. प्रभाव",
-  "Update verified impact from the records.": "सत्यापित परिणाम देखें।",
+  "Register the food": "भोजन दर्ज करें",
+  "The banquet lists 150 vegetarian meals and the safety checks run.":
+    "बैंक्वेट 150 शाकाहारी थालियाँ दर्ज करता है और सुरक्षा जाँच चलती है।",
+  "Find shelters": "आश्रय खोजें",
+  "Rank the shelters that can take the food and show why others can't.":
+    "भोजन ले सकने वाले आश्रयों की सूची और बाकी के कारण देखें।",
+  "Split the meals": "थालियाँ बाँटें",
+  "Reserve 90 meals for Shelter A and 60 for Shelter B, with no double booking.":
+    "आश्रय A के लिए 90 और आश्रय B के लिए 60 थालियाँ सुरक्षित करें, बिना दोहरी बुकिंग।",
+  "Shelters accept": "आश्रयों की स्वीकृति",
+  "Both shelters confirm before their acceptance window closes.": "दोनों आश्रय समय सीमा खत्म होने से पहले पुष्टि करें।",
+  "Assign volunteers": "स्वयंसेवक चुनें",
+  "Pick volunteers by distance, vehicle space and reliability.":
+    "दूरी, वाहन की जगह और विश्वसनीयता के आधार पर स्वयंसेवक चुनें।",
+  "A volunteer drops out": "एक स्वयंसेवक हट जाता है",
+  "Simulate a cancellation and watch a replacement get found.":
+    "रद्द होने का अभ्यास करें और देखें कि दूसरा स्वयंसेवक कैसे मिलता है।",
+  "Check the pickup": "संग्रह की जाँच",
+  "The donor's code and the volunteer's count confirm what left the venue.":
+    "दाता का कोड और स्वयंसेवक की गिनती पुष्टि करती है कि क्या निकला।",
+  "Check the delivery": "वितरण की जाँच",
+  "Shelters enter the volunteer's code and record what they accepted.":
+    "आश्रय स्वयंसेवक का कोड डालकर स्वीकार की गई थालियाँ दर्ज करते हैं।",
+  "See the impact": "प्रभाव देखें",
+  "Totals update from verified deliveries only.": "कुल आँकड़े केवल सत्यापित वितरण से बनते हैं।",
+  done: "पूरे",
+  "Rescue complete. Reset the demo to run it again.": "बचाव पूरा हुआ। फिर से चलाने के लिए डेमो रीसेट करें।",
   "Good food deserves": "अच्छे भोजन को मिले",
   "another table.": "एक और थाली।",
   "AnnSetu connects surplus food from celebrations, kitchens and events with organisations that can put it to good use.":
